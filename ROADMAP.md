@@ -16,7 +16,7 @@ flowchart LR
 - [x] Integrate **FusionFix**, **Extra Options**, and **HD Reflections** without startup crashes (`0x0057DBB3` resolved).
 - [x] Reverse-engineer `GLOBAL/attributes.bin` (`VPAK` + `NtaD` + `PtrN` + Jenkins `0xABCDEF00` hash) in pure Python (`mods/vlt_godmode.py`) — zero Windows VltEd dependency.
 - [x] Fuse #1 supercar traits into the **BMW M3 GTR** and **Ford Mustang GT** (`26,214 HP`, `5,500 kg` mass, `4.85` grip, slammed widebody `ecar` stance) + `0x006A9EC8` run-flat spike-strip immunity.
-- [x] Bundle checksum-validated `BOSS100` 100% Boss Garage save profile and Ubuntu Dock integration (`StartupWMClass=speed.exe`).
+- [x] Bundle checksum-validated `GOATS` 100% Boss Garage save profile and Ubuntu Dock integration (`StartupWMClass=speed.exe`).
 
 ---
 

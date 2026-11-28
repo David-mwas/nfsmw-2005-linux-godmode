@@ -19,10 +19,10 @@ No Windows VM or GUI tools (`NFS-VltEd`) required — everything runs natively o
    - Supports `--preset mild | extreme | godmode | restore`, custom `--cars`, and `--inspect` live rankings.
 3. **100% Kevlar Run-Flat Spike-Strip Immunity (`--runflat`)**
    - Surgical 1-byte patch at `0x006A9EC8` (`je` → `jmp`) in `speed.exe` v1.3 so police spike strips never strip your throttle, braking, or tire grip.
-4. **Unlocked World, Chaos Pursuits & `BOSS100` Save Profile**
+4. **Unlocked World, Chaos Pursuits & `GOATS` Save Profile**
    - All cars, hidden/cut tracks, Debug Car Customize, and the locked **Old Bridge** highway jump unlocked out of the box.
    - Natural Heat `x1`–`x7` progression unlocked from day one + Hollywood In-Race Pursuits (`PursuitActionMode = 1`), Police Free-Roam Radar, and `LShift`/`LCtrl + 1..5` Map Teleport Bookmarks.
-   - Includes a checksum-verified **`BOSS100`** save profile (`$99,999,999` + 25 maxed-out Blacklist Pink-Slip & Bonus cars in the garage).
+   - Includes a checksum-verified **`GOATS`** save profile (`$99,999,999` + 25 maxed-out Blacklist Pink-Slip & Bonus cars in the garage).
 
 ---
 

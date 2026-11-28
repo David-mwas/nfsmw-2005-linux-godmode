@@ -120,17 +120,17 @@ for name in ("system.reg", "user.reg"):
 PY
 fi
 
-# 8. Install BOSS100 100% Boss Garage save profile alongside existing profiles
-DOCS_SAVE_DIR="$GAME_DIR/drive_c/users/$USER/Documents/NFS Most Wanted/BOSS100"
-if [[ -f "$REPO_DIR/saves/BOSS100/BOSS100" ]]; then
+# 8. Install GOATS 100% Completed Career Safehouse save profile alongside existing profiles
+DOCS_SAVE_DIR="$GAME_DIR/drive_c/users/$USER/Documents/NFS Most Wanted/GOATS"
+if [[ -f "$REPO_DIR/saves/GOATS/GOATS" ]]; then
     mkdir -p "$DOCS_SAVE_DIR"
-    cp -f "$REPO_DIR/saves/BOSS100/BOSS100" "$DOCS_SAVE_DIR/BOSS100"
-    echo "==> Installed BOSS100 100% Boss Garage save profile."
+    cp -f "$REPO_DIR/saves/GOATS/GOATS" "$DOCS_SAVE_DIR/GOATS"
+    echo "==> Installed GOATS 100% Completed Career Safehouse save profile."
 fi
 
-# 9. Apply VLT God-Mode physics + stance + run-flat spike-strip immunity
-echo "==> Applying VLT God-Mode Physics, Widebody Stance & Run-Flat Patch..."
-python3 "$REPO_DIR/mods/vlt_godmode.py" --game-dir "$GAME_DIR" --preset godmode --runflat
+# 9. Apply VLT God-Mode physics + stance + run-flat spike-strip immunity + Challenge Series BMW M3 GTR
+echo "==> Applying VLT God-Mode Physics, Challenge Series BMW Override & Run-Flat Patch..."
+python3 "$REPO_DIR/mods/vlt_godmode.py" --game-dir "$GAME_DIR" --preset godmode --runflat --challenge-bmw
 
 # 10. Install icon & Desktop/App Menu shortcuts (with StartupWMClass=speed.exe)
 if [[ -f "$REPO_DIR/assets/nfs-most-wanted.png" ]]; then

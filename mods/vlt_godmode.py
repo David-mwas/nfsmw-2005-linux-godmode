@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import shutil
 import struct
 from pathlib import Path
@@ -156,6 +157,59 @@ def apply_runflat_patch(exe_path: Path, restore: bool = False) -> None:
     raw[foff] = 0xEB
     exe_path.write_bytes(raw)
     print("[runflat] Patched 0x006A9EC8 (0x74 -> 0xEB): 100% spike-strip run-flat immunity active.")
+
+
+def apply_challenge_series_bmw(gp_path: Path, restore: bool = False) -> None:
+    """Override all 69 Challenge Series events in GLOBAL/gameplay.bin to spawn e3_demo_bmw (BMW M3 GTR)."""
+    bak_path = gp_path.with_name("gameplay.bin.bak")
+    if restore:
+        if bak_path.exists():
+            shutil.copy2(bak_path, gp_path)
+            print(f"[challenge] Restored stock {gp_path} from {bak_path.name}")
+        return
+
+    if not bak_path.exists():
+        shutil.copy2(gp_path, bak_path)
+
+    gp = bytearray(bak_path.read_bytes())
+
+    def get_ptrn_bounds(vlt_off: int, vlt_sz: int) -> tuple[int, int]:
+        pos = vlt_off
+        while pos + 8 <= vlt_off + vlt_sz:
+            tag = gp[pos : pos + 4]
+            csz = struct.unpack_from("<I", gp, pos + 4)[0]
+            if tag == b"NrtP":
+                return pos, csz
+            pos += csz
+        raise RuntimeError("PtrN chunk not found in gameplay.bin")
+
+    # Entry 268: Challenge Series Pursuit events
+    _, _, vlt_sz_268, bin_off_268, vlt_off_268 = struct.unpack_from("<5I", gp, 0x10 + 268 * 20)
+    erts_sz_268 = struct.unpack_from("<I", gp, bin_off_268 + 4)[0]
+    target_rel_268 = erts_sz_268 - 12
+    gp[bin_off_268 + target_rel_268 : bin_off_268 + erts_sz_268] = b"e3_demo_bmw\x00"
+    cs_rels_268 = {m.start() for m in re.finditer(rb"CS_CAR_[A-Za-z0-9_]+\x00", gp[bin_off_268 : bin_off_268 + erts_sz_268])}
+    ptr_off_268, ptr_sz_268 = get_ptrn_bounds(vlt_off_268, vlt_sz_268)
+    for poff in range(ptr_off_268 + 8, ptr_off_268 + ptr_sz_268 - 8, 4):
+        _, b, c = struct.unpack_from("<3I", gp, poff)
+        if b == 0x10003 and c in cs_rels_268:
+            struct.pack_into("<I", gp, poff + 8, target_rel_268)
+
+    # Entry 269: Challenge Series Tollbooth + Burger King events
+    _, _, vlt_sz_269, bin_off_269, vlt_off_269 = struct.unpack_from("<5I", gp, 0x10 + 269 * 20)
+    erts_sz_269 = struct.unpack_from("<I", gp, bin_off_269 + 4)[0]
+    m_bmw = re.search(rb"e3_demo_bmw\x00", gp[bin_off_269 : bin_off_269 + erts_sz_269])
+    assert m_bmw is not None
+    target_rel_269 = m_bmw.start()
+    cs_rels_269 = {m.start() for m in re.finditer(rb"CS_CAR_[A-Za-z0-9_]+\x00", gp[bin_off_269 : bin_off_269 + erts_sz_269])}
+    ptr_off_269, ptr_sz_269 = get_ptrn_bounds(vlt_off_269, vlt_sz_269)
+    for poff in range(ptr_off_269 + 8, ptr_off_269 + ptr_sz_269 - 8, 4):
+        _, b, c = struct.unpack_from("<3I", gp, poff)
+        if b == 0x10003 and c in cs_rels_269:
+            struct.pack_into("<I", gp, poff + 8, target_rel_269)
+
+    gp_path.write_bytes(bytes(gp))
+    print("[challenge] Patched all 70 Challenge Series events in gameplay.bin to spawn BMW M3 GTR (e3_demo_bmw).")
 
 
 def inspect_top_cars(attr_path: Path) -> None:
@@ -396,11 +450,13 @@ def main() -> None:
     parser.add_argument("--preset", choices=["mild", "extreme", "godmode", "restore"], default="godmode")
     parser.add_argument("--cars", default="bmwm3gtre46,bmwm3gtr,mustanggt", help="Comma-separated VLT car IDs")
     parser.add_argument("--runflat", action="store_true", help="Apply 1-byte spike-strip run-flat patch to speed.exe")
+    parser.add_argument("--challenge-bmw", action="store_true", help="Override all Challenge Series events to spawn BMW M3 GTR")
     parser.add_argument("--inspect", action="store_true", help="Print live car performance rankings and exit")
     args = parser.parse_args()
 
     game_dir = args.game_dir.expanduser().resolve()
     attr_path = game_dir / "GLOBAL" / "attributes.bin"
+    gp_path = game_dir / "GLOBAL" / "gameplay.bin"
     exe_path = game_dir / "speed.exe"
 
     if args.inspect:
@@ -410,6 +466,8 @@ def main() -> None:
     tune_attributes(attr_path, args.preset, args.cars.split(","))
     if args.runflat or args.preset == "restore":
         apply_runflat_patch(exe_path, restore=(args.preset == "restore"))
+    if args.challenge_bmw or args.preset == "restore":
+        apply_challenge_series_bmw(gp_path, restore=(args.preset == "restore"))
     inspect_top_cars(attr_path)
 
 
