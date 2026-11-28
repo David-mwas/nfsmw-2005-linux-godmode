@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
 """
-NFSMW (2005) VLT Physics, Stance & Run-Flat Modder (Zero Windows GUI Required)
+GOATS Tuner — NFSMW (2005) Linux VLT Physics, Stance, Challenge & AI Modder
 
-Directly parses EA's VPAK / VLT binary format (Bob Jenkins lookup2 seed 0xABCDEF00,
-NtaD collections, and PtrN fixups) in GLOBAL/attributes.bin to inspect car physics
-or apply balanced/extreme/god-tier vehicle & stance tunes in-place on Linux.
+Interactive & CLI tuning dashboard for BMW M3 GTR (all variants), Mustang GT,
+and any car in Need for Speed: Most Wanted (2005) — directly editing
+GLOBAL/attributes.bin and GLOBAL/gameplay.bin on Linux with zero Windows tools.
 
-Usage examples:
-  python3 mods/vlt_godmode.py --game-dir "$HOME/Games/NFS Most Wanted" --inspect
-  python3 mods/vlt_godmode.py --game-dir "$HOME/Games/NFS Most Wanted" --preset godmode --runflat
-  python3 mods/vlt_godmode.py --game-dir "$HOME/Games/NFS Most Wanted" --preset godmode --cars bmwm3gtre46,bmwm3gtr,mustanggt,carreragt
-  python3 mods/vlt_godmode.py --game-dir "$HOME/Games/NFS Most Wanted" --preset restore
+Usage:
+  goats-tuner                                  # Launch interactive GOATS tuning menu
+  goats-tuner --preset goats                   # Apply ultimate GOATS Rocket preset (all BMWs + Mustang)
+  goats-tuner --speed 10 --accel 10 --nitro 10 --grip 9 --ai-cap 175
+  goats-tuner --inspect                        # Show live HP, HP/ton, Grip & Drag rankings
+  goats-tuner --preset restore                 # Restore 100% stock files from .bak backups
 """
 from __future__ import annotations
 
 import argparse
-import os
 import re
 import shutil
 import struct
@@ -62,72 +62,80 @@ def vlt_hash(text: str) -> int:
     return c
 
 
+BASE_CURVE_SHAPE = [0.34, 0.52, 0.72, 0.90, 1.00, 0.98, 0.92, 0.86, 0.81]
+
 PRESETS = {
     "mild": {
         "mass": 2900.0,
-        "torque_curve": [1250.0, 1850.0, 2500.0, 3150.0, 3450.0, 3350.0, 3050.0, 2800.0, 2600.0],
-        "max_rpm": 10200.0,
-        "red_line": 9200.0,
-        "low_boost": 0.45,
-        "high_boost": 0.55,
-        "psi": 24.0,
-        "spool": 0.02,
-        "torque_split": 0.35,
-        "shift_speed": 0.05,
-        "final_gear": 2.75,
-        "static_grip": (3.15, 3.25),
-        "dynamic_grip": (2.85, 2.95),
-        "steering": 1.08,
-        "aero": 0.48,
-        "drag": 0.21,
-        "yaw_tensor": 0.82,
-        "nos_boost": 2.0,
-        "nos_cap": 10.0,
-    },
-    "extreme": {
-        "mass": 5200.0,
-        "torque_curve": [2180.0, 3210.0, 4350.0, 5480.0, 5980.0, 5790.0, 5260.0, 4800.0, 4480.0],
-        "max_rpm": 11800.0,
-        "red_line": 10800.0,
-        "low_boost": 0.65,
-        "high_boost": 0.75,
-        "psi": 36.0,
-        "spool": 0.01,
-        "torque_split": 0.42,
-        "shift_speed": 0.03,
-        "final_gear": 2.10,
-        "static_grip": (4.40, 4.60),
-        "dynamic_grip": (3.95, 4.15),
-        "steering": 1.24,
-        "aero": 0.82,
-        "drag": 0.11,
-        "yaw_tensor": 0.74,
-        "nos_boost": 2.6,
-        "nos_cap": 14.0,
-    },
-    "godmode": {
-        "mass": 3400.0,
-        "torque_curve": [680.0, 1050.0, 1480.0, 1850.0, 2100.0, 2050.0, 1900.0, 1760.0, 1640.0],
+        "peak_torque": 2100.0,
         "max_rpm": 9800.0,
         "red_line": 8900.0,
         "low_boost": 0.35,
         "high_boost": 0.45,
         "psi": 24.0,
         "spool": 0.03,
-        "torque_split": 0.40,
+        "torque_split": 0.38,
         "shift_speed": 0.06,
-        "final_gear": 2.55,
-        "static_grip": (3.15, 3.35),
-        "dynamic_grip": (2.90, 3.15),
-        "steering": 1.02,
-        "aero": 0.52,
-        "drag": 0.16,
-        "yaw_tensor": 1.05,
+        "final_gear": 2.65,
+        "static_grip": (3.05, 3.25),
+        "dynamic_grip": (2.80, 3.00),
+        "steering": 1.00,
+        "aero": 0.48,
+        "drag": 0.19,
+        "yaw_tensor": 1.10,
         "nos_boost": 1.90,
-        "nos_cap": 14.0,
+        "nos_cap": 12.0,
         "easy_flip_cops": True,
+        "ai_racer_speed_cap": 260.0,
+    },
+    "godmode": {
+        "mass": 3500.0,
+        "peak_torque": 3650.0,
+        "max_rpm": 10200.0,
+        "red_line": 9200.0,
+        "low_boost": 0.55,
+        "high_boost": 0.65,
+        "psi": 32.0,
+        "spool": 0.02,
+        "torque_split": 0.42,
+        "shift_speed": 0.045,
+        "final_gear": 2.25,
+        "static_grip": (3.45, 3.70),
+        "dynamic_grip": (3.20, 3.45),
+        "steering": 1.04,
+        "aero": 0.62,
+        "drag": 0.12,
+        "yaw_tensor": 1.10,
+        "nos_boost": 2.65,
+        "nos_cap": 16.0,
+        "easy_flip_cops": True,
+        "ai_racer_speed_cap": 185.0,
+    },
+    "goats": {
+        "mass": 3600.0,
+        "peak_torque": 4200.0,
+        "max_rpm": 10400.0,
+        "red_line": 9400.0,
+        "low_boost": 0.60,
+        "high_boost": 0.72,
+        "psi": 36.0,
+        "spool": 0.015,
+        "torque_split": 0.42,
+        "shift_speed": 0.04,
+        "final_gear": 2.15,
+        "static_grip": (3.55, 3.85),
+        "dynamic_grip": (3.30, 3.60),
+        "steering": 1.05,
+        "aero": 0.68,
+        "drag": 0.10,
+        "yaw_tensor": 1.12,
+        "nos_boost": 3.00,
+        "nos_cap": 18.0,
+        "easy_flip_cops": True,
+        "ai_racer_speed_cap": 175.0,
     },
 }
+PRESETS["extreme"] = PRESETS["goats"]
 
 
 def build_ptr_map(data: bytes | bytearray) -> dict[int, int]:
@@ -139,8 +147,43 @@ def build_ptr_map(data: bytes | bytearray) -> dict[int, int]:
     return ptr_to_bin
 
 
+def apply_slider_overrides(
+    cfg: dict,
+    speed: float | None = None,
+    accel: float | None = None,
+    nitro: float | None = None,
+    grip: float | None = None,
+    steer: float | None = None,
+    ai_cap: float | None = None,
+) -> dict:
+    """Map 1..10 GOATS dial values onto safe, smooth, non-glitching VLT physics parameters."""
+    out = dict(cfg)
+    if speed is not None:
+        s = max(1.0, min(12.0, float(speed)))
+        out["final_gear"] = round(3.20 - (s / 10.0) * 1.10, 3)   # 10 -> 2.10 (~365+ mph)
+        out["drag"] = round(max(0.08, 0.28 - (s / 10.0) * 0.18), 3)
+    if accel is not None:
+        a = max(1.0, min(12.0, float(accel)))
+        out["peak_torque"] = round(1400.0 + (a / 10.0) * 2900.0, 1)  # 10 -> 4300 ft-lbs + turbo
+    if nitro is not None:
+        n = max(1.0, min(12.0, float(nitro)))
+        out["nos_boost"] = round(1.0 + (n / 10.0) * 2.2, 2)      # 10 -> 3.2x jet NOS
+        out["nos_cap"] = round(8.0 + n * 1.0, 1)
+    if grip is not None:
+        g = max(1.0, min(12.0, float(grip)))
+        fg = round(2.20 + (g / 10.0) * 1.45, 2)
+        rg = round(fg + 0.28, 2)  # Rear > Front keeps tail rock-steady!
+        out["static_grip"] = (fg, rg)
+        out["dynamic_grip"] = (round(fg - 0.25, 2), round(rg - 0.25, 2))
+    if steer is not None:
+        st = max(1.0, min(10.0, float(steer)))
+        out["steering"] = round(0.88 + (st / 10.0) * 0.22, 3)    # 0.88..1.10 safe non-twitchy range
+    if ai_cap is not None:
+        out["ai_racer_speed_cap"] = float(ai_cap)
+    return out
+
+
 def apply_runflat_patch(exe_path: Path, restore: bool = False) -> None:
-    """Patch/restore 0x006A9EC8 (je -> jmp) in v1.3 speed.exe for 100% spike-strip run-flat tires."""
     bak_path = exe_path.with_name("speed.exe.pre_runflat.bak")
     if restore:
         if bak_path.exists():
@@ -160,7 +203,6 @@ def apply_runflat_patch(exe_path: Path, restore: bool = False) -> None:
 
 
 def apply_challenge_series_bmw(gp_path: Path, restore: bool = False) -> None:
-    """Override all 69 Challenge Series events in GLOBAL/gameplay.bin to spawn e3_demo_bmw (BMW M3 GTR)."""
     bak_path = gp_path.with_name("gameplay.bin.bak")
     if restore:
         if bak_path.exists():
@@ -183,7 +225,6 @@ def apply_challenge_series_bmw(gp_path: Path, restore: bool = False) -> None:
             pos += csz
         raise RuntimeError("PtrN chunk not found in gameplay.bin")
 
-    # Entry 268: Challenge Series Pursuit events
     _, _, vlt_sz_268, bin_off_268, vlt_off_268 = struct.unpack_from("<5I", gp, 0x10 + 268 * 20)
     erts_sz_268 = struct.unpack_from("<I", gp, bin_off_268 + 4)[0]
     target_rel_268 = erts_sz_268 - 12
@@ -195,7 +236,6 @@ def apply_challenge_series_bmw(gp_path: Path, restore: bool = False) -> None:
         if b == 0x10003 and c in cs_rels_268:
             struct.pack_into("<I", gp, poff + 8, target_rel_268)
 
-    # Entry 269: Challenge Series Tollbooth + Burger King events
     _, _, vlt_sz_269, bin_off_269, vlt_off_269 = struct.unpack_from("<5I", gp, 0x10 + 269 * 20)
     erts_sz_269 = struct.unpack_from("<I", gp, bin_off_269 + 4)[0]
     m_bmw = re.search(rb"e3_demo_bmw\x00", gp[bin_off_269 : bin_off_269 + erts_sz_269])
@@ -215,11 +255,20 @@ def apply_challenge_series_bmw(gp_path: Path, restore: bool = False) -> None:
 def inspect_top_cars(attr_path: Path) -> None:
     data = attr_path.read_bytes()
     ptr_to_bin = build_ptr_map(data)
-    car_list = [
-        "bmwm3gtre46", "bmwm3gtr", "mustanggt", "carreragt", "911turbo",
-        "slr", "fordgt", "elise", "lancerevo8", "gallardo", "murcielago", "corvettec6r",
+    car_entries = [
+        ("bmwm3gtre46", 0x4E085FB3),
+        ("bmwm3gtr_career", 0x39DAE0F8),
+        ("bmwm3gtr_street", 0xCD88083F),
+        ("mustanggt", vlt_hash("mustanggt")),
+        ("carreragt", vlt_hash("carreragt")),
+        ("911turbo", vlt_hash("911turbo")),
+        ("slr", vlt_hash("slr")),
+        ("fordgt", vlt_hash("fordgt")),
+        ("elise", vlt_hash("elise")),
+        ("gallardo", vlt_hash("gallardo")),
+        ("murcielago", vlt_hash("murcielago")),
     ]
-    hash_to_car = {vlt_hash(c): c for c in car_list}
+    hash_to_car = {h: c for c, h in car_entries}
     classes = {
         0xAFA210F0: "chassis",
         0xC92A0142: "induction",
@@ -242,11 +291,13 @@ def inspect_top_cars(attr_path: Path) -> None:
         return struct.unpack_from("<f", data, off)[0]
 
     def root_of(cname: str, nid: int) -> int | None:
+        if nid in hash_to_car:
+            return nid
         cur = nid
         for _ in range(6):
+            cur = parent_map[cname].get(cur, 0)
             if cur in hash_to_car:
                 return cur
-            cur = parent_map[cname].get(cur, 0)
         return None
 
     best_hp: dict[int, float] = {}
@@ -273,10 +324,9 @@ def inspect_top_cars(attr_path: Path) -> None:
             if gr > best_grip.get(r, (0.0, 0.0))[0]:
                 best_grip[r] = (gr, get_f(boff + 0x48))
 
-    print(f"{'Car':<16} {'Mass(kg)':>8} {'EffHP':>8} {'HP/ton':>8} {'Grip':>6} {'Steer':>6} {'Aero':>6} {'Drag':>6}")
-    print("-" * 68)
-    for cname in car_list:
-        h = vlt_hash(cname)
+    print(f"{'Car':<18} {'Mass(kg)':>8} {'EffHP':>8} {'HP/ton':>8} {'Grip':>6} {'Steer':>6} {'Aero':>6} {'Drag':>6}")
+    print("-" * 70)
+    for cname, h in car_entries:
         if h not in db["pvehicle"]:
             continue
         mass = get_f(db["pvehicle"][h] + 0x38)
@@ -284,10 +334,10 @@ def inspect_top_cars(attr_path: Path) -> None:
         gr, st = best_grip.get(h, (0.0, 0.0))
         aero = get_f(db["chassis"][h] + 0x68)
         drag = get_f(db["chassis"][h] + 0x70)
-        print(f"{cname:<16} {mass:8.0f} {eff_hp:8.0f} {eff_hp * 1000 / mass:8.0f} {gr:6.2f} {st:6.2f} {aero:6.2f} {drag:6.2f}")
+        print(f"{cname:<18} {mass:8.0f} {eff_hp:8.0f} {eff_hp * 1000 / mass:8.0f} {gr:6.2f} {st:6.2f} {aero:6.2f} {drag:6.2f}")
 
 
-def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str]) -> None:
+def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], overrides: dict | None = None) -> None:
     bak_path = attr_path.with_name("attributes.bin.bak")
     if preset_name == "restore":
         if not bak_path.exists():
@@ -300,7 +350,10 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str]) -> 
         shutil.copy2(attr_path, bak_path)
         print(f"[vlt] Saved clean backup to {bak_path}")
 
-    cfg = PRESETS[preset_name]
+    cfg = dict(PRESETS[preset_name])
+    if overrides:
+        cfg = apply_slider_overrides(cfg, **overrides)
+
     data = bytearray(bak_path.read_bytes())
     orig_len = len(data)
     ptr_to_bin = build_ptr_map(data)
@@ -312,21 +365,28 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str]) -> 
         0x07A7A3E5: "transmission",
         0xBD38D1CA: "tires",
         0x4A97EC8F: "pvehicle",
+        0x22515733: "aivehicle",
         struct.unpack_from("<I", data, 0x68670 + 4)[0]: "brakes",
         struct.unpack_from("<I", data, 0x767B8 + 4)[0]: "ecar",
     }
 
+    # Include ALL BMW variants (Race 0x4E085FB3, Career/Slow 0x39DAE0F8, Speedtest 0x7FB883AF, 0xF9DC5F64, Street 0xCD88083F) — ZERO exclusions!
     roots = {vlt_hash(c.strip().lower()) for c in car_names if c.strip()}
+    if vlt_hash("bmwm3gtre46") in roots:
+        roots.update({0x39DAE0F8, 0x7FB883AF, 0xF9DC5F64})
     if vlt_hash("mustanggt") in roots:
-        roots.update({0x8DE6D545, 0x2BF68334})  # Mustang GT top upgrade + base induction
-    exclude_ai = {0x39DAE0F8}  # Keep nerfed boss/prologue AI node slow so Razor gets smoked
+        roots.update({0x8DE6D545, 0x2BF68334})
+
     cop_names = [
         "copmidsize", "copghost", "copmidsizeint", "copgto", "copgtoghost",
         "copsport", "copsporthench", "copsportghost", "copsuv", "copsuvl",
     ]
     cop_roots = {vlt_hash(c) for c in cop_names} if cfg.get("easy_flip_cops") else set()
+    ai_racer_roots = {0xA9811B93}  # AI opponent / Blacklist racer tree in aivehicle
+
     nodes_by_cls = {c: set(roots) for c in classes}
     cop_by_cls = {c: set(cop_roots) for c in classes}
+    ai_racer_nodes = set(ai_racer_roots)
 
     all_collections = []
     for pos in range(0x55C48, 0x7D750, 4):
@@ -338,10 +398,12 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str]) -> 
 
     for _ in range(5):
         for cls, nid, parent, _ in all_collections:
-            if parent in nodes_by_cls[cls] and nid not in exclude_ai:
+            if parent in nodes_by_cls[cls]:
                 nodes_by_cls[cls].add(nid)
             if parent in cop_by_cls[cls]:
                 cop_by_cls[cls].add(nid)
+            if cls == 0x22515733 and parent in ai_racer_nodes:
+                ai_racer_nodes.add(nid)
 
     def set_f(off: int, val: float) -> None:
         struct.pack_into("<f", data, off, float(val))
@@ -350,8 +412,20 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str]) -> 
         return struct.unpack_from("<f", data, off)[0]
 
     mass_new = cfg["mass"]
+    peak_tq = cfg["peak_torque"]
+    torque_curve = [round(peak_tq * s, 1) for s in BASE_CURVE_SHAPE]
+    ai_cap = cfg.get("ai_racer_speed_cap")
+
     for cls_id, nid, _, bin_off in all_collections:
         cname = classes[cls_id]
+
+        # Cap AI opponent MAXIMUM_AI_SPEED (+0x08) so no AI racer can ever outrun your GOATS BMWs!
+        if cname == "aivehicle" and ai_cap and nid in ai_racer_nodes:
+            cur_spd = get_f(bin_off + 0x08)
+            if cur_spd > ai_cap:
+                set_f(bin_off + 0x08, ai_cap)
+            continue
+
         if nid in cop_by_cls[cls_id]:
             if cname == "pvehicle" and 1000.0 <= get_f(bin_off + 0x38) <= 4000.0:
                 set_f(bin_off + 0x38, 620.0)
@@ -364,15 +438,15 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str]) -> 
                 set_f(bin_off + 0x50, max(get_f(bin_off + 0x50), 9.0) + 4.5)
             continue
 
-        if nid not in nodes_by_cls[cls_id] or nid in exclude_ai:
+        if nid not in nodes_by_cls[cls_id]:
             continue
 
         if cname == "pvehicle":
             old_mass = get_f(bin_off + 0x38)
             if 700.0 <= old_mass <= 12000.0:
                 set_f(bin_off + 0x38, mass_new)
-                set_f(bin_off + 0x00, 1.85)
-                set_f(bin_off + 0x04, 2.20)
+                set_f(bin_off + 0x00, 1.75)
+                set_f(bin_off + 0x04, 2.00)
                 set_f(bin_off + 0x08, cfg["yaw_tensor"])
 
         elif cname == "chassis":
@@ -380,7 +454,7 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str]) -> 
             for off in (0x28, 0x2C, 0x30, 0x34, 0x38, 0x3C, 0x48, 0x4C):
                 set_f(bin_off + off, max(get_f(bin_off + off), 60.0) * scale)
             set_f(bin_off + 0x68, cfg["aero"])
-            set_f(bin_off + 0x6C, 51.5)
+            set_f(bin_off + 0x6C, 52.5)
             set_f(bin_off + 0x70, cfg["drag"])
 
         elif cname == "induction":
@@ -390,14 +464,14 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str]) -> 
             set_f(bin_off + 0x18, cfg["high_boost"])
 
         elif cname == "engine":
-            na_comp = 1.55 if nid in (0xCD88083F, 0x9B93FD4D) else 1.0
-            for i, tval in enumerate(cfg["torque_curve"]):
+            na_comp = 1.65 if nid in (0xCD88083F, 0x9B93FD4D) else 1.0
+            for i, tval in enumerate(torque_curve):
                 set_f(bin_off + 0x08 + i * 4, tval * na_comp)
             set_f(bin_off + 0x54, cfg["max_rpm"])
             set_f(bin_off + 0x58, cfg["red_line"])
 
         elif cname == "transmission":
-            ratios = [1.15, 0.0, 3.55, 2.28, 1.58, 1.20, 0.96, 0.78]
+            ratios = [1.15, 0.0, 3.55, 2.28, 1.58, 1.20, 0.96, 0.76]
             for idx_r, rval in enumerate(ratios):
                 set_f(bin_off + 0x08 + idx_r * 4, rval)
             set_f(bin_off + 0x70, cfg["torque_split"])
@@ -412,49 +486,97 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str]) -> 
             set_f(bin_off + 0x48, cfg["steering"])
 
         elif cname == "brakes":
-            b_scale = mass_new / 1300.0 * 1.15
+            b_scale = mass_new / 1300.0 * 1.25
             set_f(bin_off + 0x08, 475.0 * b_scale)
             set_f(bin_off + 0x0C, 600.0 * b_scale)
             set_f(bin_off + 0x10, 900.0 * b_scale)
 
         elif cname == "ecar":
-            wf, wr = 0.935, 0.950
-            rh = -3.95 if nid == 0x4E085FB3 else -3.35
+            wf, wr = 0.935, 0.945
+            rh = -3.75 if nid == 0x4E085FB3 else -3.25
             set_f(bin_off + 0x14, wf)
             set_f(bin_off + 0x24, -wf)
             set_f(bin_off + 0x34, -wr)
             set_f(bin_off + 0x44, wr)
-            set_f(bin_off + 0xDC, 0.315)
-            set_f(bin_off + 0xE0, 0.315)
-            set_f(bin_off + 0xE4, 0.355)
-            set_f(bin_off + 0xE8, 0.355)
-            set_f(bin_off + 0xF0, 0.45)
-            set_f(bin_off + 0xF8, 0.34)
+            set_f(bin_off + 0xDC, 0.310)
+            set_f(bin_off + 0xE0, 0.310)
+            set_f(bin_off + 0xE4, 0.350)
+            set_f(bin_off + 0xE8, 0.350)
+            set_f(bin_off + 0xF0, 0.42)
+            set_f(bin_off + 0xF8, 0.32)
             set_f(bin_off + 0xFC, rh)
 
-    for nos_off in (0x81F0, 0x8230):
+    # Boost ALL NOS packages (Levels 1, 2, 3, and Race/Bonus NOS: 0x81B0, 0x81F0, 0x8210, 0x8230)!
+    for nos_off in (0x81B0, 0x81F0, 0x8210, 0x8230):
         set_f(nos_off + 0x00, 0.15)
         set_f(nos_off + 0x04, cfg["nos_boost"])
-        set_f(nos_off + 0x0C, 6.0)
+        set_f(nos_off + 0x0C, 5.0)
         set_f(nos_off + 0x10, cfg["nos_cap"])
-        set_f(nos_off + 0x14, 4.0)
+        set_f(nos_off + 0x14, 3.5)
 
     assert len(data) == orig_len
     attr_path.write_bytes(data)
-    print(f"[vlt] Applied '{preset_name}' preset to {car_names} ({len(data)} bytes).")
+    print(f"[vlt] Applied '{preset_name}' GOATS tune to ALL BMWs & {car_names} + capped AI racers at {ai_cap} km/h!")
+
+
+def interactive_menu(game_dir: Path) -> None:
+    attr_path = game_dir / "GLOBAL" / "attributes.bin"
+    gp_path = game_dir / "GLOBAL" / "gameplay.bin"
+    exe_path = game_dir / "speed.exe"
+
+    print("\n========================================================")
+    print("   GOATS PERFORMANCE TUNER — NFS MOST WANTED (2005)")
+    print("========================================================")
+    print("Tune your BMW M3 GTR (all variants) & Mustang GT sliders")
+    print("from 1 (Mild) to 10 (GOATS Max) — Press Enter for 10!\n")
+
+    def ask(label: str, default: float) -> float:
+        raw = input(f"  {label:<28} [default {default}]: ").strip()
+        return float(raw) if raw else default
+
+    speed = ask("Top Speed       (1 - 12)", 10)
+    accel = ask("Acceleration    (1 - 12)", 10)
+    nitro = ask("Nitrous Power   (1 - 12)", 10)
+    grip  = ask("Tire Grip       (1 - 12)", 10)
+    steer = ask("Steering Sharp  (1 - 10)", 7.5)
+    aicap = ask("AI Max Speed km/h (120-400)", 175)
+
+    tune_attributes(
+        attr_path,
+        "goats",
+        ["bmwm3gtre46", "bmwm3gtr", "mustanggt"],
+        overrides={"speed": speed, "accel": accel, "nitro": nitro, "grip": grip, "steer": steer, "ai_cap": aicap},
+    )
+    apply_runflat_patch(exe_path, restore=False)
+    apply_challenge_series_bmw(gp_path, restore=False)
+    print("")
+    inspect_top_cars(attr_path)
+    print("\nDone! Restart NFS Most Wanted to feel your new GOATS tune.")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="NFSMW 2005 Linux VLT Physics & Stance Modder")
+    import sys
+
+    parser = argparse.ArgumentParser(description="GOATS Tuner — NFSMW 2005 Linux VLT Performance Dashboard")
     parser.add_argument("--game-dir", type=Path, default=Path.home() / "Games/NFS Most Wanted")
-    parser.add_argument("--preset", choices=["mild", "extreme", "godmode", "restore"], default="godmode")
+    parser.add_argument("--preset", choices=["mild", "extreme", "godmode", "goats", "restore"], default="goats")
     parser.add_argument("--cars", default="bmwm3gtre46,bmwm3gtr,mustanggt", help="Comma-separated VLT car IDs")
+    parser.add_argument("--speed", type=float, help="Top Speed slider (1-12)")
+    parser.add_argument("--accel", type=float, help="Acceleration slider (1-12)")
+    parser.add_argument("--nitro", type=float, help="Nitrous boost slider (1-12)")
+    parser.add_argument("--grip", type=float, help="Cornering grip slider (1-12)")
+    parser.add_argument("--steer", type=float, help="Steering sharpness slider (1-10)")
+    parser.add_argument("--ai-cap", type=float, help="Cap AI opponent top speed in km/h (e.g. 175)")
     parser.add_argument("--runflat", action="store_true", help="Apply 1-byte spike-strip run-flat patch to speed.exe")
     parser.add_argument("--challenge-bmw", action="store_true", help="Override all Challenge Series events to spawn BMW M3 GTR")
     parser.add_argument("--inspect", action="store_true", help="Print live car performance rankings and exit")
     args = parser.parse_args()
 
     game_dir = args.game_dir.expanduser().resolve()
+    if len(sys.argv) == 1 and sys.stdin.isatty():
+        interactive_menu(game_dir)
+        return
+
     attr_path = game_dir / "GLOBAL" / "attributes.bin"
     gp_path = game_dir / "GLOBAL" / "gameplay.bin"
     exe_path = game_dir / "speed.exe"
@@ -463,7 +585,15 @@ def main() -> None:
         inspect_top_cars(attr_path)
         return
 
-    tune_attributes(attr_path, args.preset, args.cars.split(","))
+    overrides = {
+        "speed": args.speed,
+        "accel": args.accel,
+        "nitro": args.nitro,
+        "grip": args.grip,
+        "steer": args.steer,
+        "ai_cap": args.ai_cap,
+    }
+    tune_attributes(attr_path, args.preset, args.cars.split(","), overrides=overrides)
     if args.runflat or args.preset == "restore":
         apply_runflat_patch(exe_path, restore=(args.preset == "restore"))
     if args.challenge_bmw or args.preset == "restore":
