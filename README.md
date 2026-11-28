@@ -37,17 +37,18 @@
    - Pre-packs Wine's registry (`g_RacingResolution = 0x87800438`) to boot directly in crisp **1920×1080 Ultra** with zero intro/cutscene crashes.
    - Installs a proper rounded 256×256 GNOME/Ubuntu Dock & Desktop `.desktop` launcher (`StartupWMClass=speed.exe`) and symlinks `goats-tuner` into `~/.local/bin`.
 
-2. **Native Python VLT Physics, Maxed Handling & Stance Modder (`mods/vlt_godmode.py` / `goats-tuner`)**
+2. **Native Python VLT Physics, Sharp-Corner & Unshakeable Tank Modder (`mods/vlt_godmode.py` / `goats-tuner`)**
    - Edits EA Black Box's `VPAK` / `VLT` binary database (`GLOBAL/attributes.bin`) directly on Linux using Bob Jenkins `lookup2` hashing (`0xABCDEF00`) and `PtrN` pointer tables.
-   - **All BMW M3 GTR Variants & Mustang GT (`GOATS` Tune)**: Tunes `bmwm3gtre46` (Race), `0x39DAE0F8` (Career M3 GTR), `bmwm3gtr` (Street), and `mustanggt` with **~1,575 HP/ton twin-turbo AWD rocket acceleration**, progressive non-whiplash gearing, **100% maxed Handling** (both F1-grade rear-biased `tires` + `chassis` downforce AND 100% full Safehouse `HandlingRating` UI bar), jet-boosted Nitrous across all tiers, and slammed widebody `ecar` stance.
-   - **Easy-Flip Police Physics**: Drops all 10 police `pvehicle` chassis (`copmidsize`, `copgto`, `copsport`, `copsuv`, Rhinos, Undercover) to `620 kg` with raised roll centers and low roll/pitch inertia so your `3,600 kg` BMW sends surrounding cops Cartwheeling Effortlessly (`28.8 tons` in Speedbreaker!).
+   - **King of Sharp & High-Speed Corners (`GOATS` Tune)**: Tunes `bmwm3gtre46` (Race), `0x39DAE0F8` (Career M3 GTR), `bmwm3gtr` (Street), and `mustanggt` with **~3,500+ HP/ton twin-turbo AWD bulldozer torque**, 4-stage speed-sensitive **`YAW_CONTROL`** (`[0.68, 0.98, 1.28, 1.48]`) + **`YAW_SPEED`** (`0.65`) for razor-sharp 90°/180° hairpins, **`6.73` Effective Grip** (`100%` maxed Safehouse `HandlingRating` bar), low `7.2` roll center, and `0.95` aero downforce.
+   - **Unshakeable Wall-Glide & Impact Stability (`rigidbodyspecs`)**: Drops player `WALL_FRICTION` (`+0xD8`) to `0.005` and `OBJ_FRICTION` (`+0xC8`) to `0.01` with `DRAG_ANGULAR` damping and high `TENSOR_SCALE` (`[3.2, 3.5, 1.45]`) — hitting sharp corner walls, guardrails, street props (`ImmobileCollisionsFix = 1`), oncoming traffic (`420 kg`), or cops (`580 kg`) **never spins or hooks your car**.
    - **No AI Catch-Up / Speed Cap**: Disables rubberbanding (`NoCatchUp = 1`) and caps AI opponent `aivehicle` top speed so no racer ever outruns your tweaked BMWs.
 
 3. **All 70 Challenge Series Events in Your BMW M3 GTR (`--challenge-bmw`)**
    - Re-points `CS_CAR_*` `PtrN` string references in `GLOBAL/gameplay.bin` to `e3_demo_bmw` so every Challenge Series event (#1–#70) puts you behind the wheel of your God-Mode BMW M3 GTR instead of forced slow loaner cars.
 
-4. **100% Kevlar Run-Flat Spike-Strip Immunity (`--runflat`)**
-   - Surgical 1-byte patch at `0x006A9EC8` (`0x74` `je` → `0xEB` `jmp`) in `speed.exe` v1.3 so police spike strips never blow your tires.
+4. **100% Kevlar Run-Flat Immunity (`--runflat`) & Police Bust Resistance (`--anti-bust`)**
+   - **Run-Flat Tires**: Surgical 1-byte patch at `0x006A9EC8` (`0x74` `je` → `0xEB` `jmp`) in `speed.exe` v1.3 so police spike strips never blow your tires.
+   - **Anti-Bust Shield**: Patches `PursuitFormation::GetTimeToBust` (`0x00438260` in `speed.exe`) from **4 seconds → 120 seconds** AND lowers VLT `pursuitlevels` `BustSpeed` (`1.5 mph`), `CollapseSpeed` (`4.0 mph`), and `BoxinTightness` (`0.15`) so cops stop boxing you against walls and creeping even 2 mph immediately cancels the `BUSTED` meter.
 
 5. **Checksum-Verified `GOATS` 100% Safehouse Save Profile**
    - Pre-installed `GOATS` save (`saves/GOATS/GOATS`) with `$99,999,999` cash, completed Blacklist Career, and a stacked Safehouse garage ready for Free Roam, Pursuits, and Career races alongside your personal profile.
@@ -74,9 +75,9 @@ Because the BMW M3 GTR is a Race/Bonus car that hides standard Career shop upgra
 # Launch the interactive slider menu (Top Speed, Accel, Nitro, Tire Grip, Steering, AI Speed Cap)
 goats-tuner
 
-# Apply the maxed-out GOATS preset + Run-Flat tires + All-BMW Challenge Series in one command
+# Apply the maxed-out GOATS preset + Run-Flat tires + 120s Anti-Bust + All-BMW Challenge Series
 python3 mods/vlt_godmode.py --game-dir "$HOME/Games/NFS Most Wanted" \
-  --preset goats --runflat --challenge-bmw
+  --preset goats --runflat --anti-bust --challenge-bmw
 
 # Custom slider tune from CLI (e.g. 12/10 Speed & Grip, 8/10 Steering, 175 km/h AI cap)
 goats-tuner --speed 12 --accel 11 --nitro 12 --grip 11 --steer 8 --ai-cap 175

@@ -128,9 +128,9 @@ if [[ -f "$REPO_DIR/saves/GOATS/GOATS" ]]; then
     echo "==> Installed GOATS 100% Completed Career Safehouse save profile."
 fi
 
-# 9. Apply VLT GOATS physics + maxed handling + stance + run-flat immunity + Challenge Series BMW M3 GTR
-echo "==> Applying VLT GOATS Physics, Maxed Handling, Challenge Series BMW Override & Run-Flat Patch..."
-python3 "$REPO_DIR/mods/vlt_godmode.py" --game-dir "$GAME_DIR" --preset goats --runflat --challenge-bmw
+# 9. Apply VLT GOATS physics + maxed handling + impact/wall stability + anti-bust + run-flat + Challenge Series BMW
+echo "==> Applying VLT GOATS Physics, Wall-Glide, Sharp-Corner Yaw, Anti-Bust & Run-Flat Patches..."
+python3 "$REPO_DIR/mods/vlt_godmode.py" --game-dir "$GAME_DIR" --preset goats --runflat --anti-bust --challenge-bmw
 
 mkdir -p "$HOME/.local/bin"
 chmod +x "$REPO_DIR/mods/vlt_godmode.py"

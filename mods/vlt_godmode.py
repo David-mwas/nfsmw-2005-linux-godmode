@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """
-GOATS Tuner — NFSMW (2005) Linux VLT Physics, Stance, Challenge & AI Modder
+GOATS Tuner — NFSMW (2005) Linux VLT Physics, Cornering, Tank Impact & Anti-Bust Suite
 
 Interactive & CLI tuning dashboard for BMW M3 GTR (all variants), Mustang GT,
 and any car in Need for Speed: Most Wanted (2005) — directly editing
-GLOBAL/attributes.bin and GLOBAL/gameplay.bin on Linux with zero Windows tools.
+GLOBAL/attributes.bin, GLOBAL/gameplay.bin, and speed.exe on Linux.
 
 Usage:
   goats-tuner                                  # Launch interactive GOATS tuning menu
-  goats-tuner --preset goats                   # Apply ultimate GOATS Rocket preset (all BMWs + Mustang)
-  goats-tuner --speed 10 --accel 10 --nitro 10 --grip 9 --ai-cap 175
-  goats-tuner --inspect                        # Show live HP, HP/ton, Grip & Drag rankings
+  goats-tuner --preset goats --runflat --anti-bust --challenge-bmw
+  goats-tuner --speed 10 --accel 10 --nitro 10 --grip 10 --ai-cap 175
+  goats-tuner --inspect                        # Show live HP, HP/ton, EffGrip & UI Handling %
   goats-tuner --preset restore                 # Restore 100% stock files from .bak backups
 """
 from __future__ import annotations
@@ -62,7 +62,8 @@ def vlt_hash(text: str) -> int:
     return c
 
 
-BASE_CURVE_SHAPE = [0.34, 0.52, 0.72, 0.90, 1.00, 0.98, 0.92, 0.86, 0.81]
+# High low-RPM bulldozer torque so even at 0 MPH against a wall/pile of cops, all 4 wheels claw out instantly
+BASE_CURVE_SHAPE = [0.75, 0.88, 0.96, 1.00, 1.00, 0.98, 0.94, 0.90, 0.86]
 
 PRESETS = {
     "mild": {
@@ -70,74 +71,92 @@ PRESETS = {
         "peak_torque": 2100.0,
         "max_rpm": 9800.0,
         "red_line": 8900.0,
-        "low_boost": 0.35,
-        "high_boost": 0.45,
+        "low_boost": 0.40,
+        "high_boost": 0.48,
         "psi": 24.0,
-        "spool": 0.03,
-        "torque_split": 0.38,
-        "shift_speed": 0.06,
-        "final_gear": 2.65,
-        "grip_scale": (1.15, 1.20),
-        "static_grip": (3.05, 3.25),
-        "dynamic_grip": (2.80, 3.00),
-        "steering": 1.00,
-        "aero": 0.48,
-        "drag": 0.19,
-        "yaw_tensor": 1.10,
-        "handling_rating": 92.0,
-        "nos_boost": 1.90,
-        "nos_cap": 12.0,
-        "easy_flip_cops": True,
-        "ai_racer_speed_cap": 260.0,
-    },
-    "godmode": {
-        "mass": 3500.0,
-        "peak_torque": 3650.0,
-        "max_rpm": 10200.0,
-        "red_line": 9200.0,
-        "low_boost": 0.55,
-        "high_boost": 0.65,
-        "psi": 32.0,
         "spool": 0.02,
         "torque_split": 0.42,
-        "shift_speed": 0.045,
-        "final_gear": 2.25,
-        "grip_scale": (1.22, 1.28),
-        "static_grip": (4.15, 4.50),
-        "dynamic_grip": (3.85, 4.20),
-        "steering": 1.05,
-        "aero": 0.78,
-        "drag": 0.12,
-        "yaw_tensor": 1.14,
+        "shift_speed": 0.05,
+        "final_gear": 2.65,
+        "grip_scale": (1.18, 1.24),
+        "static_grip": (3.40, 3.70),
+        "dynamic_grip": (3.15, 3.45),
+        "yaw_control": (0.50, 0.80, 1.05, 1.25),
+        "yaw_speed": 0.50,
+        "steering": 1.04,
+        "aero": 0.60,
+        "roll_center": 8.0,
+        "drag": 0.18,
+        "tensor_scale": (2.40, 2.80, 1.25),
+        "handling_rating": 95.0,
+        "nos_boost": 1.95,
+        "nos_cap": 12.0,
+        "easy_flip_cops": True,
+        "light_traffic": True,
+        "unshakeable_impacts": True,
+        "anti_bust_vlt": True,
+        "ai_racer_speed_cap": 250.0,
+    },
+    "godmode": {
+        "mass": 3700.0,
+        "peak_torque": 3800.0,
+        "max_rpm": 10200.0,
+        "red_line": 9200.0,
+        "low_boost": 0.60,
+        "high_boost": 0.68,
+        "psi": 34.0,
+        "spool": 0.015,
+        "torque_split": 0.46,
+        "shift_speed": 0.04,
+        "final_gear": 2.22,
+        "grip_scale": (1.28, 1.34),
+        "static_grip": (4.60, 5.00),
+        "dynamic_grip": (4.30, 4.70),
+        "yaw_control": (0.65, 0.95, 1.25, 1.45),
+        "yaw_speed": 0.62,
+        "steering": 1.10,
+        "aero": 0.90,
+        "roll_center": 7.4,
+        "drag": 0.11,
+        "tensor_scale": (3.10, 3.40, 1.40),
         "handling_rating": 100.0,
-        "nos_boost": 2.65,
+        "nos_boost": 2.75,
         "nos_cap": 16.0,
         "easy_flip_cops": True,
+        "light_traffic": True,
+        "unshakeable_impacts": True,
+        "anti_bust_vlt": True,
         "ai_racer_speed_cap": 185.0,
     },
     "goats": {
-        "mass": 3600.0,
-        "peak_torque": 4200.0,
+        "mass": 3800.0,
+        "peak_torque": 4250.0,
         "max_rpm": 10400.0,
         "red_line": 9400.0,
-        "low_boost": 0.60,
-        "high_boost": 0.72,
+        "low_boost": 0.65,
+        "high_boost": 0.74,
         "psi": 36.0,
-        "spool": 0.015,
-        "torque_split": 0.42,
-        "shift_speed": 0.04,
+        "spool": 0.01,
+        "torque_split": 0.46,
+        "shift_speed": 0.038,
         "final_gear": 2.15,
-        "grip_scale": (1.25, 1.30),
-        "static_grip": (4.35, 4.70),
-        "dynamic_grip": (4.05, 4.40),
-        "steering": 1.06,
-        "aero": 0.85,
+        "grip_scale": (1.30, 1.36),
+        "static_grip": (4.85, 5.25),
+        "dynamic_grip": (4.55, 4.95),
+        "yaw_control": (0.68, 0.98, 1.28, 1.48),
+        "yaw_speed": 0.65,
+        "steering": 1.12,
+        "aero": 0.95,
+        "roll_center": 7.2,
         "drag": 0.10,
-        "yaw_tensor": 1.15,
+        "tensor_scale": (3.20, 3.50, 1.45),
         "handling_rating": 100.0,
-        "nos_boost": 3.00,
+        "nos_boost": 3.10,
         "nos_cap": 18.0,
         "easy_flip_cops": True,
+        "light_traffic": True,
+        "unshakeable_impacts": True,
+        "anti_bust_vlt": True,
         "ai_racer_speed_cap": 175.0,
     },
 }
@@ -162,54 +181,87 @@ def apply_slider_overrides(
     steer: float | None = None,
     ai_cap: float | None = None,
 ) -> dict:
-    """Map 1..10 GOATS dial values onto safe, smooth, non-glitching VLT physics parameters."""
+    """Map 1..12 GOATS dial values onto planted, sharp-cornering, impact-proof VLT parameters."""
     out = dict(cfg)
     if speed is not None:
         s = max(1.0, min(12.0, float(speed)))
-        out["final_gear"] = round(3.20 - (s / 10.0) * 1.10, 3)   # 10 -> 2.10 (~365+ mph)
+        out["final_gear"] = round(3.20 - (s / 10.0) * 1.05, 3)
         out["drag"] = round(max(0.08, 0.28 - (s / 10.0) * 0.18), 3)
     if accel is not None:
         a = max(1.0, min(12.0, float(accel)))
-        out["peak_torque"] = round(1400.0 + (a / 10.0) * 2900.0, 1)  # 10 -> 4300 ft-lbs + turbo
+        out["peak_torque"] = round(1400.0 + (a / 10.0) * 2850.0, 1)
     if nitro is not None:
         n = max(1.0, min(12.0, float(nitro)))
-        out["nos_boost"] = round(1.0 + (n / 10.0) * 2.2, 2)      # 10 -> 3.2x jet NOS
+        out["nos_boost"] = round(1.0 + (n / 10.0) * 2.1, 2)
         out["nos_cap"] = round(8.0 + n * 1.0, 1)
     if grip is not None:
         g = max(1.0, min(12.0, float(grip)))
-        fg = round(2.35 + (g / 10.0) * 2.00, 2)
-        rg = round(fg + 0.35, 2)  # Rear > Front keeps tail rock-steady!
-        gs = round(1.05 + (g / 10.0) * 0.20, 3)
-        out["grip_scale"] = (gs, round(gs + 0.05, 3))
+        fg = round(2.60 + (g / 10.0) * 2.25, 2)
+        rg = round(fg + 0.40, 2)  # Rear > Front prevents oversteer spinouts at 300+ mph
+        gs = round(1.08 + (g / 10.0) * 0.22, 3)
+        out["grip_scale"] = (gs, round(gs + 0.06, 3))
         out["static_grip"] = (fg, rg)
         out["dynamic_grip"] = (round(fg - 0.30, 2), round(rg - 0.30, 2))
-        out["aero"] = round(0.40 + (g / 10.0) * 0.45, 2)
+        out["aero"] = round(0.45 + (g / 10.0) * 0.50, 2)
         out["handling_rating"] = round(min(100.0, 50.0 + (g / 10.0) * 50.0), 1)
     if steer is not None:
         st = max(1.0, min(10.0, float(steer)))
-        out["steering"] = round(0.88 + (st / 10.0) * 0.22, 3)    # 0.88..1.10 safe non-twitchy range
+        out["steering"] = round(0.92 + (st / 10.0) * 0.24, 3)    # 0.92..1.16 sharp cornering range
+        yc_scale = 0.70 + (st / 10.0) * 0.35
+        out["yaw_control"] = tuple(round(v * yc_scale, 3) for v in (0.65, 0.95, 1.25, 1.45))
     if ai_cap is not None:
         out["ai_racer_speed_cap"] = float(ai_cap)
     return out
 
 
-def apply_runflat_patch(exe_path: Path, restore: bool = False) -> None:
+def apply_exe_patches(
+    exe_path: Path,
+    runflat: bool = False,
+    anti_bust: bool = False,
+    bust_seconds: float = 120.0,
+    restore: bool = False,
+) -> None:
+    """Apply clean, reversible binary patches to speed.exe v1.3 (backed up once to speed.exe.pre_runflat.bak)."""
     bak_path = exe_path.with_name("speed.exe.pre_runflat.bak")
     if restore:
         if bak_path.exists():
             shutil.copy2(bak_path, exe_path)
-            print(f"[runflat] Restored {exe_path} from {bak_path.name}")
+            print(f"[exe] Restored clean {exe_path} from {bak_path.name}")
         return
 
-    raw = bytearray(exe_path.read_bytes())
-    foff = 0x006A9EC8 - 0x00400000
-    if raw[foff - 4 : foff] != bytes([0xD3, 0xE0, 0x85, 0xC5]):
-        raise RuntimeError("speed.exe does not match expected v1.3 signature at 0x006A9EC8.")
-    if raw[foff] == 0x74 and not bak_path.exists():
+    if not bak_path.exists():
         shutil.copy2(exe_path, bak_path)
-    raw[foff] = 0xEB
+
+    raw = bytearray(exe_path.read_bytes())
+
+    if runflat:
+        foff_rf = 0x006A9EC8 - 0x00400000
+        if raw[foff_rf - 4 : foff_rf] != bytes([0xD3, 0xE0, 0x85, 0xC5]):
+            raise RuntimeError("speed.exe does not match expected v1.3 signature at 0x006A9EC8.")
+        raw[foff_rf] = 0xEB
+        print("[runflat] Patched 0x006A9EC8 (0x74 -> 0xEB): 100% spike-strip run-flat immunity active.")
+
+    if anti_bust:
+        # 0x00438260 (foff 0x38260): PursuitFormation::GetTimeToBust() virtual method (16-byte slot)
+        # Stock: D9 05 98 0E 89 00 C3 CC..CC (fld ds:0x890e98 [4.0s]; ret)
+        # Patch: push <bust_seconds>; fld dword ptr [esp]; lea esp, [esp+4]; ret (13 bytes, 0 register/flag clobbers)
+        foff_ab = 0x00438260 - 0x00400000
+        clean_sig = bytes.fromhex("d905980e8900c3cccccccccccccccccc")
+        cur_slot = bytes(raw[foff_ab : foff_ab + 16])
+        if cur_slot != clean_sig and not (cur_slot[0] == 0x68 and cur_slot[5:13] == bytes.fromhex("d904248d642404c3")):
+            raise RuntimeError("speed.exe does not match expected v1.3 signature at 0x00438260.")
+        patch = (
+            b"\x68" + struct.pack("<f", float(bust_seconds))  # push float32
+            + b"\xD9\x04\x24"                                 # fld dword ptr [esp]
+            + b"\x8D\x64\x24\x04"                             # lea esp, [esp+4]
+            + b"\xC3"                                         # ret
+            + b"\xCC\xCC\xCC"                                 # int3 padding to 16 bytes
+        )
+        assert len(patch) == 16
+        raw[foff_ab : foff_ab + 16] = patch
+        print(f"[anti-bust] Patched GetTimeToBust (0x00438260): police BUSTED timer extended from 4s -> {bust_seconds:.0f}s!")
+
     exe_path.write_bytes(raw)
-    print("[runflat] Patched 0x006A9EC8 (0x74 -> 0xEB): 100% spike-strip run-flat immunity active.")
 
 
 def apply_challenge_series_bmw(gp_path: Path, restore: bool = False) -> None:
@@ -391,11 +443,13 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], ove
         0xBD38D1CA: "tires",
         0x4A97EC8F: "pvehicle",
         0x22515733: "aivehicle",
+        0x7C90BB38: "rigidbodyspecs",
+        0x551E22B3: "pursuitlevels",
         struct.unpack_from("<I", data, 0x68670 + 4)[0]: "brakes",
         struct.unpack_from("<I", data, 0x767B8 + 4)[0]: "ecar",
     }
 
-    # Include ALL BMW variants (Race 0x4E085FB3, Career/Slow 0x39DAE0F8, Speedtest 0x7FB883AF, 0xF9DC5F64, Street 0xCD88083F) — ZERO exclusions!
+    # Include ALL BMW variants (Race 0x4E085FB3, Career 0x39DAE0F8, Speedtest 0x7FB883AF, 0xF9DC5F64, Street 0xCD88083F)
     roots = {vlt_hash(c.strip().lower()) for c in car_names if c.strip()}
     if vlt_hash("bmwm3gtre46") in roots:
         roots.update({0x39DAE0F8, 0x7FB883AF, 0xF9DC5F64})
@@ -406,11 +460,13 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], ove
         "copmidsize", "copghost", "copmidsizeint", "copgto", "copgtoghost",
         "copsport", "copsporthench", "copsportghost", "copsuv", "copsuvl",
     ]
-    cop_roots = {vlt_hash(c) for c in cop_names} if cfg.get("easy_flip_cops") else set()
-    ai_racer_roots = {0xA9811B93}  # AI opponent / Blacklist racer tree in aivehicle
+    cop_roots = ({vlt_hash(c) for c in cop_names} | {0x230EB710}) if cfg.get("easy_flip_cops") else set()
+    traffic_roots = {0xDF9C02AC, vlt_hash("semi")} if cfg.get("light_traffic") else set()
+    ai_racer_roots = {0xA9811B93}
 
     nodes_by_cls = {c: set(roots) for c in classes}
     cop_by_cls = {c: set(cop_roots) for c in classes}
+    traffic_by_cls = {c: set(traffic_roots) for c in classes}
     ai_racer_nodes = set(ai_racer_roots)
 
     all_collections = []
@@ -427,6 +483,8 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], ove
                 nodes_by_cls[cls].add(nid)
             if parent in cop_by_cls[cls]:
                 cop_by_cls[cls].add(nid)
+            if parent in traffic_by_cls[cls]:
+                traffic_by_cls[cls].add(nid)
             if cls == 0x22515733 and parent in ai_racer_nodes:
                 ai_racer_nodes.add(nid)
 
@@ -444,23 +502,81 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], ove
     for cls_id, nid, _, bin_off, vlt_pos in all_collections:
         cname = classes[cls_id]
 
-        # Cap AI opponent MAXIMUM_AI_SPEED (+0x08) so no AI racer can ever outrun your GOATS BMWs!
+        # 1. Player RigidBody collision specs (0xA6ABC921): Teflon wall-glide & zero impact spinouts!
+        if cname == "rigidbodyspecs":
+            if cfg.get("unshakeable_impacts") and nid == 0xA6ABC921:
+                # DRAG_ANGULAR (+0x60..+0x68): instantly damps involuntary roll/pitch/spin on impact
+                set_f(bin_off + 0x60, 2.20)
+                set_f(bin_off + 0x64, 2.20)
+                set_f(bin_off + 0x68, 0.35)
+                # WALL_ELASTICITY (+0x70..+0x7C): zero angular kickback when hitting sharp corners/barriers
+                set_f(bin_off + 0x70, 0.00)
+                set_f(bin_off + 0x74, 0.00)
+                set_f(bin_off + 0x78, 0.00)
+                set_f(bin_off + 0x7C, 0.05)
+                # OBJ_FRICTION (+0xC8, +0xCC): cops, racers & street props slide off your armor without hooking
+                set_f(bin_off + 0xC8, 0.01)
+                set_f(bin_off + 0xCC, 0.005)
+                # WALL_FRICTION (+0xD8, +0xDC): Teflon wall glide — hitting corners never grabs or spins the car
+                set_f(bin_off + 0xD8, 0.005)
+                set_f(bin_off + 0xDC, 0.002)
+                # NATURAL_ANGULAR_DAMPING (+0xF4)
+                set_f(bin_off + 0xF4, 0.35)
+            continue
+
+        # 2. Pursuit Anti-Bust & Anti-Box-In VLT tuning across all 21 Heat/Pursuit nodes
+        if cname == "pursuitlevels":
+            if cfg.get("anti_bust_vlt"):
+                num_opt = struct.unpack_from("<I", data, vlt_pos + 0x0C)[0]
+                num_inl = struct.unpack_from("<I", data, vlt_pos + 0x18)[0]
+                opt_base = vlt_pos + 0x20 + num_inl * 4
+                for idx_o in range(num_opt):
+                    ep = opt_base + idx_o * 12
+                    if ep + 12 <= len(data):
+                        fh, _, fflg = struct.unpack_from("<3I", data, ep)
+                        if fflg == 0xEFFECADD:
+                            continue
+                        if fh == 0x769E8D9E:      # BustSpeed (mph): 25 -> 1.5 mph (moving 2 mph cancels Bust!)
+                            set_f(ep + 4, 1.5)
+                        elif fh == 0xDB66950C:    # CollapseSpeed (mph): 90 -> 4.0 mph (stops cop box-in formations)
+                            set_f(ep + 4, 4.0)
+                        elif fh == 0x67A15750:    # BoxinTightness: 1.0 -> 0.15 (loose cop spacing)
+                            set_f(ep + 4, 0.15)
+                        elif fh == 0x858B1097:    # BoxinDuration: 8.0 -> 0.5s
+                            set_f(ep + 4, 0.5)
+            continue
+
+        # 3. Cap AI opponent MAXIMUM_AI_SPEED (+0x08)
         if cname == "aivehicle" and ai_cap and nid in ai_racer_nodes:
-            cur_spd = get_f(bin_off + 0x08)
-            if cur_spd > ai_cap:
+            if get_f(bin_off + 0x08) > ai_cap:
                 set_f(bin_off + 0x08, ai_cap)
             continue
 
-        if nid in cop_by_cls[cls_id]:
-            if cname == "pvehicle" and 1000.0 <= get_f(bin_off + 0x38) <= 4000.0:
-                set_f(bin_off + 0x38, 620.0)
-                set_f(bin_off + 0x00, 0.32)
-                set_f(bin_off + 0x04, 0.42)
-                set_f(bin_off + 0x08, 0.45)
+        # 4. Easy-Flip Police cars & SUVs (580 kg + high roll center)
+        if nid in cop_by_cls[cls_id] and nid != 0x230EB710:
+            if cname == "pvehicle" and 900.0 <= get_f(bin_off + 0x38) <= 5000.0:
+                set_f(bin_off + 0x38, 580.0)
+                set_f(bin_off + 0x00, 0.30)
+                set_f(bin_off + 0x04, 0.40)
+                set_f(bin_off + 0x08, 0.42)
             elif cname == "chassis":
                 for off in (0x28, 0x2C, 0x30, 0x34, 0x38, 0x3C, 0x48, 0x4C):
-                    set_f(bin_off + off, get_f(bin_off + off) * (620.0 / 2200.0))
-                set_f(bin_off + 0x50, max(get_f(bin_off + 0x50), 9.0) + 4.5)
+                    set_f(bin_off + off, get_f(bin_off + off) * (580.0 / 2200.0))
+                set_f(bin_off + 0x50, max(get_f(bin_off + 0x50), 9.0) + 4.8)
+            continue
+
+        # 5. Featherweight Civilian Traffic (including Semi/Cement trucks -> 420 kg so impacts never slow you down!)
+        if nid in traffic_by_cls[cls_id] and nid != 0xDF9C02AC:
+            if cname == "pvehicle" and get_f(bin_off + 0x38) >= 700.0:
+                set_f(bin_off + 0x38, 420.0)
+                set_f(bin_off + 0x00, 0.35)
+                set_f(bin_off + 0x04, 0.45)
+                set_f(bin_off + 0x08, 0.45)
+            elif cname == "chassis":
+                old_sp = max(get_f(bin_off + 0x38), 300.0)
+                t_scale = 220.0 / old_sp
+                for off in (0x28, 0x2C, 0x30, 0x34, 0x38, 0x3C, 0x48, 0x4C):
+                    set_f(bin_off + off, get_f(bin_off + off) * t_scale)
             continue
 
         if nid not in nodes_by_cls[cls_id]:
@@ -469,11 +585,12 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], ove
         if cname == "pvehicle":
             old_mass = get_f(bin_off + 0x38)
             if 700.0 <= old_mass <= 12000.0:
+                tx, ty, tz = cfg["tensor_scale"]
                 set_f(bin_off + 0x38, mass_new)
-                set_f(bin_off + 0x00, 1.75)
-                set_f(bin_off + 0x04, 2.00)
-                set_f(bin_off + 0x08, cfg["yaw_tensor"])
-            # Max out Safehouse / Car Select UI HandlingRating (0xAACBE2E7 -> [min_rating, max_rating])
+                set_f(bin_off + 0x00, tx)
+                set_f(bin_off + 0x04, ty)
+                set_f(bin_off + 0x08, tz)
+            # Max out Safehouse / Car Select UI HandlingRating (0xAACBE2E7 -> [100.0, 100.0])
             num_opt = struct.unpack_from("<I", data, vlt_pos + 0x0C)[0]
             num_inl = struct.unpack_from("<I", data, vlt_pos + 0x18)[0]
             opt_base = vlt_pos + 0x20 + num_inl * 4
@@ -490,10 +607,14 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], ove
 
         elif cname == "chassis":
             scale = mass_new / 1350.0
-            for off in (0x28, 0x2C, 0x30, 0x34, 0x38, 0x3C, 0x48, 0x4C):
-                set_f(bin_off + off, max(get_f(bin_off + off), 60.0) * scale)
+            for off in (0x28, 0x2C, 0x30, 0x34, 0x38, 0x3C):
+                set_f(bin_off + off, max(get_f(bin_off + off), 65.0) * scale)
+            # Extra anti-roll swaybar stiffness (+0x48, +0x4C) & low roll center (+0x50) for zero body lean in hairpins
+            for off in (0x48, 0x4C):
+                set_f(bin_off + off, max(get_f(bin_off + off), 260.0) * scale)
+            set_f(bin_off + 0x50, cfg["roll_center"])
             set_f(bin_off + 0x68, cfg["aero"])
-            set_f(bin_off + 0x6C, 52.5)
+            set_f(bin_off + 0x6C, 51.5)
             set_f(bin_off + 0x70, cfg["drag"])
 
         elif cname == "induction":
@@ -510,7 +631,7 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], ove
             set_f(bin_off + 0x58, cfg["red_line"])
 
         elif cname == "transmission":
-            ratios = [1.15, 0.0, 3.55, 2.28, 1.58, 1.20, 0.96, 0.76]
+            ratios = [1.25, 0.0, 3.55, 2.28, 1.58, 1.20, 0.96, 0.76]
             for idx_r, rval in enumerate(ratios):
                 set_f(bin_off + 0x08 + idx_r * 4, rval)
             set_f(bin_off + 0x70, cfg["torque_split"])
@@ -518,21 +639,26 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], ove
             set_f(bin_off + 0x80, cfg["final_gear"])
 
         elif cname == "tires":
+            # Full 4-stage speed-sensitive YAW_CONTROL (+0x08..+0x14) + YAW_SPEED (+0x4C) for razor-sharp hairpins!
+            struct.pack_into("<I", data, bin_off + 0x00, 0x00040004)
+            for idx_y, yval in enumerate(cfg["yaw_control"]):
+                set_f(bin_off + 0x08 + idx_y * 4, yval)
             set_f(bin_off + 0x18, cfg["grip_scale"][0])
             set_f(bin_off + 0x1C, cfg["grip_scale"][1])
             set_f(bin_off + 0x20, cfg["dynamic_grip"][0])
             set_f(bin_off + 0x24, cfg["dynamic_grip"][1])
             set_f(bin_off + 0x38, cfg["static_grip"][0])
             set_f(bin_off + 0x3C, cfg["static_grip"][1])
-            set_f(bin_off + 0x40, max(get_f(bin_off + 0x40), 315.0))
-            set_f(bin_off + 0x44, max(get_f(bin_off + 0x44), 345.0))
+            set_f(bin_off + 0x40, max(get_f(bin_off + 0x40), 325.0))
+            set_f(bin_off + 0x44, max(get_f(bin_off + 0x44), 355.0))
             set_f(bin_off + 0x48, cfg["steering"])
+            set_f(bin_off + 0x4C, cfg["yaw_speed"])
 
         elif cname == "brakes":
-            b_scale = mass_new / 1300.0 * 1.25
-            set_f(bin_off + 0x08, 475.0 * b_scale)
-            set_f(bin_off + 0x0C, 600.0 * b_scale)
-            set_f(bin_off + 0x10, 900.0 * b_scale)
+            b_scale = mass_new / 1300.0 * 1.35
+            set_f(bin_off + 0x08, 500.0 * b_scale)
+            set_f(bin_off + 0x0C, 630.0 * b_scale)
+            set_f(bin_off + 0x10, 1050.0 * b_scale)
 
         elif cname == "ecar":
             wf, wr = 0.935, 0.945
@@ -549,7 +675,7 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], ove
             set_f(bin_off + 0xF8, 0.32)
             set_f(bin_off + 0xFC, rh)
 
-    # Boost ALL NOS packages (Levels 1, 2, 3, and Race/Bonus NOS: 0x81B0, 0x81F0, 0x8210, 0x8230)!
+    # Boost ALL NOS packages (Levels 1, 2, 3, and Race/Bonus NOS: 0x81B0, 0x81F0, 0x8210, 0x8230)
     for nos_off in (0x81B0, 0x81F0, 0x8210, 0x8230):
         set_f(nos_off + 0x00, 0.15)
         set_f(nos_off + 0x04, cfg["nos_boost"])
@@ -559,7 +685,10 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], ove
 
     assert len(data) == orig_len
     attr_path.write_bytes(data)
-    print(f"[vlt] Applied '{preset_name}' GOATS tune to ALL BMWs & {car_names} + capped AI racers at {ai_cap} km/h!")
+    print(
+        f"[vlt] Applied '{preset_name}' GOATS tune: Unshakeable Wall/Car Impacts + Sharp-Corner Yaw + "
+        f"Featherweight Cops/Traffic + Anti-Bust VLT + AI Cap ({ai_cap} km/h)!"
+    )
 
 
 def interactive_menu(game_dir: Path) -> None:
@@ -571,7 +700,7 @@ def interactive_menu(game_dir: Path) -> None:
     print("   GOATS PERFORMANCE TUNER — NFS MOST WANTED (2005)")
     print("========================================================")
     print("Tune your BMW M3 GTR (all variants) & Mustang GT sliders")
-    print("from 1 (Mild) to 10 (GOATS Max) — Press Enter for 10!\n")
+    print("from 1 (Mild) to 10+ (GOATS Max) — Press Enter for defaults!\n")
 
     def ask(label: str, default: float) -> float:
         raw = input(f"  {label:<28} [default {default}]: ").strip()
@@ -580,8 +709,8 @@ def interactive_menu(game_dir: Path) -> None:
     speed = ask("Top Speed       (1 - 12)", 10)
     accel = ask("Acceleration    (1 - 12)", 10)
     nitro = ask("Nitrous Power   (1 - 12)", 10)
-    grip  = ask("Tire Grip       (1 - 12)", 10)
-    steer = ask("Steering Sharp  (1 - 10)", 7.5)
+    grip  = ask("Cornering Grip  (1 - 12)", 10)
+    steer = ask("Sharp Turn-In   (1 - 10)", 8.5)
     aicap = ask("AI Max Speed km/h (120-400)", 175)
 
     tune_attributes(
@@ -590,7 +719,7 @@ def interactive_menu(game_dir: Path) -> None:
         ["bmwm3gtre46", "bmwm3gtr", "mustanggt"],
         overrides={"speed": speed, "accel": accel, "nitro": nitro, "grip": grip, "steer": steer, "ai_cap": aicap},
     )
-    apply_runflat_patch(exe_path, restore=False)
+    apply_exe_patches(exe_path, runflat=True, anti_bust=True, restore=False)
     apply_challenge_series_bmw(gp_path, restore=False)
     print("")
     inspect_top_cars(attr_path)
@@ -608,9 +737,11 @@ def main() -> None:
     parser.add_argument("--accel", type=float, help="Acceleration slider (1-12)")
     parser.add_argument("--nitro", type=float, help="Nitrous boost slider (1-12)")
     parser.add_argument("--grip", type=float, help="Cornering grip slider (1-12)")
-    parser.add_argument("--steer", type=float, help="Steering sharpness slider (1-10)")
+    parser.add_argument("--steer", type=float, help="Sharp cornering turn-in slider (1-10)")
     parser.add_argument("--ai-cap", type=float, help="Cap AI opponent top speed in km/h (e.g. 175)")
-    parser.add_argument("--runflat", action="store_true", help="Apply 1-byte spike-strip run-flat patch to speed.exe")
+    parser.add_argument("--runflat", action="store_true", help="Apply spike-strip run-flat immunity patch to speed.exe")
+    parser.add_argument("--anti-bust", action="store_true", help="Extend police BUSTED timer from 4s to 120s in speed.exe")
+    parser.add_argument("--bust-seconds", type=float, default=120.0, help="Seconds required for police to BUST you (default: 120)")
     parser.add_argument("--challenge-bmw", action="store_true", help="Override all Challenge Series events to spawn BMW M3 GTR")
     parser.add_argument("--inspect", action="store_true", help="Print live car performance rankings and exit")
     args = parser.parse_args()
@@ -628,6 +759,7 @@ def main() -> None:
         inspect_top_cars(attr_path)
         return
 
+    is_restore = args.preset == "restore"
     overrides = {
         "speed": args.speed,
         "accel": args.accel,
@@ -637,10 +769,16 @@ def main() -> None:
         "ai_cap": args.ai_cap,
     }
     tune_attributes(attr_path, args.preset, args.cars.split(","), overrides=overrides)
-    if args.runflat or args.preset == "restore":
-        apply_runflat_patch(exe_path, restore=(args.preset == "restore"))
-    if args.challenge_bmw or args.preset == "restore":
-        apply_challenge_series_bmw(gp_path, restore=(args.preset == "restore"))
+    if args.runflat or args.anti_bust or is_restore:
+        apply_exe_patches(
+            exe_path,
+            runflat=args.runflat,
+            anti_bust=args.anti_bust,
+            bust_seconds=args.bust_seconds,
+            restore=is_restore,
+        )
+    if args.challenge_bmw or is_restore:
+        apply_challenge_series_bmw(gp_path, restore=is_restore)
     inspect_top_cars(attr_path)
 
 
