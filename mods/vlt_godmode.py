@@ -67,27 +67,27 @@ BASE_CURVE_SHAPE = [0.75, 0.88, 0.96, 1.00, 1.00, 0.98, 0.94, 0.90, 0.86]
 
 PRESETS = {
     "mild": {
-        "mass": 2900.0,
-        "peak_torque": 2100.0,
+        "mass": 1420.0,
+        "peak_torque": 980.0,
         "max_rpm": 9800.0,
         "red_line": 8900.0,
         "low_boost": 0.40,
         "high_boost": 0.48,
         "psi": 24.0,
         "spool": 0.02,
-        "torque_split": 0.42,
+        "torque_split": 0.44,
         "shift_speed": 0.05,
         "final_gear": 2.65,
         "grip_scale": (1.18, 1.24),
-        "static_grip": (3.40, 3.70),
-        "dynamic_grip": (3.15, 3.45),
-        "yaw_control": (0.50, 0.80, 1.05, 1.25),
-        "yaw_speed": 0.50,
-        "steering": 1.04,
-        "aero": 0.60,
-        "roll_center": 8.0,
+        "static_grip": (3.40, 3.75),
+        "dynamic_grip": (3.15, 3.50),
+        "yaw_control": (0.45, 0.72, 0.95, 1.12),
+        "yaw_speed": 0.45,
+        "steering": 1.02,
+        "aero": 0.65,
+        "roll_center": 7.8,
         "drag": 0.18,
-        "tensor_scale": (2.40, 2.80, 1.25),
+        "tensor_scale": (2.00, 2.20, 1.02),
         "handling_rating": 95.0,
         "nos_boost": 1.95,
         "nos_cap": 12.0,
@@ -98,8 +98,8 @@ PRESETS = {
         "ai_racer_speed_cap": 250.0,
     },
     "godmode": {
-        "mass": 3700.0,
-        "peak_torque": 3800.0,
+        "mass": 1450.0,
+        "peak_torque": 1680.0,
         "max_rpm": 10200.0,
         "red_line": 9200.0,
         "low_boost": 0.60,
@@ -110,15 +110,15 @@ PRESETS = {
         "shift_speed": 0.04,
         "final_gear": 2.22,
         "grip_scale": (1.28, 1.34),
-        "static_grip": (4.60, 5.00),
-        "dynamic_grip": (4.30, 4.70),
-        "yaw_control": (0.65, 0.95, 1.25, 1.45),
-        "yaw_speed": 0.62,
-        "steering": 1.10,
+        "static_grip": (4.50, 4.90),
+        "dynamic_grip": (4.20, 4.60),
+        "yaw_control": (0.52, 0.82, 1.10, 1.28),
+        "yaw_speed": 0.50,
+        "steering": 1.06,
         "aero": 0.90,
         "roll_center": 7.4,
         "drag": 0.11,
-        "tensor_scale": (3.10, 3.40, 1.40),
+        "tensor_scale": (2.15, 2.35, 1.05),
         "handling_rating": 100.0,
         "nos_boost": 2.75,
         "nos_cap": 16.0,
@@ -129,8 +129,8 @@ PRESETS = {
         "ai_racer_speed_cap": 185.0,
     },
     "goats": {
-        "mass": 3800.0,
-        "peak_torque": 4250.0,
+        "mass": 1450.0,
+        "peak_torque": 1880.0,
         "max_rpm": 10400.0,
         "red_line": 9400.0,
         "low_boost": 0.65,
@@ -141,15 +141,15 @@ PRESETS = {
         "shift_speed": 0.038,
         "final_gear": 2.15,
         "grip_scale": (1.30, 1.36),
-        "static_grip": (4.85, 5.25),
-        "dynamic_grip": (4.55, 4.95),
-        "yaw_control": (0.68, 0.98, 1.28, 1.48),
-        "yaw_speed": 0.65,
-        "steering": 1.12,
+        "static_grip": (4.65, 5.05),
+        "dynamic_grip": (4.35, 4.75),
+        "yaw_control": (0.55, 0.85, 1.15, 1.35),
+        "yaw_speed": 0.52,
+        "steering": 1.08,
         "aero": 0.95,
         "roll_center": 7.2,
         "drag": 0.10,
-        "tensor_scale": (3.20, 3.50, 1.45),
+        "tensor_scale": (2.20, 2.40, 1.06),
         "handling_rating": 100.0,
         "nos_boost": 3.10,
         "nos_cap": 18.0,
@@ -189,14 +189,14 @@ def apply_slider_overrides(
         out["drag"] = round(max(0.08, 0.28 - (s / 10.0) * 0.18), 3)
     if accel is not None:
         a = max(1.0, min(12.0, float(accel)))
-        out["peak_torque"] = round(1400.0 + (a / 10.0) * 2850.0, 1)
+        out["peak_torque"] = round(680.0 + (a / 10.0) * 1200.0, 1)
     if nitro is not None:
         n = max(1.0, min(12.0, float(nitro)))
         out["nos_boost"] = round(1.0 + (n / 10.0) * 2.1, 2)
         out["nos_cap"] = round(8.0 + n * 1.0, 1)
     if grip is not None:
         g = max(1.0, min(12.0, float(grip)))
-        fg = round(2.60 + (g / 10.0) * 2.25, 2)
+        fg = round(2.60 + (g / 10.0) * 2.05, 2)
         rg = round(fg + 0.40, 2)  # Rear > Front prevents oversteer spinouts at 300+ mph
         gs = round(1.08 + (g / 10.0) * 0.22, 3)
         out["grip_scale"] = (gs, round(gs + 0.06, 3))
@@ -205,10 +205,11 @@ def apply_slider_overrides(
         out["aero"] = round(0.45 + (g / 10.0) * 0.50, 2)
         out["handling_rating"] = round(min(100.0, 50.0 + (g / 10.0) * 50.0), 1)
     if steer is not None:
-        st = max(1.0, min(10.0, float(steer)))
-        out["steering"] = round(0.92 + (st / 10.0) * 0.24, 3)    # 0.92..1.16 sharp cornering range
-        yc_scale = 0.70 + (st / 10.0) * 0.35
-        out["yaw_control"] = tuple(round(v * yc_scale, 3) for v in (0.65, 0.95, 1.25, 1.45))
+        st = max(1.0, min(12.0, float(steer)))
+        out["steering"] = round(0.94 + (st / 12.0) * 0.18, 3)    # 0.94..1.12 crisp non-twitchy turn-in
+        yc_scale = 0.72 + (st / 12.0) * 0.32
+        out["yaw_control"] = tuple(round(v * yc_scale, 3) for v in (0.55, 0.85, 1.15, 1.35))
+        out["yaw_speed"] = round(0.40 + (st / 12.0) * 0.16, 3)
     if ai_cap is not None:
         out["ai_racer_speed_cap"] = float(ai_cap)
     return out
@@ -218,6 +219,7 @@ def apply_exe_patches(
     exe_path: Path,
     runflat: bool = False,
     anti_bust: bool = False,
+    sky_ram: bool = True,
     bust_seconds: float = 120.0,
     restore: bool = False,
 ) -> None:
@@ -232,7 +234,8 @@ def apply_exe_patches(
     if not bak_path.exists():
         shutil.copy2(exe_path, bak_path)
 
-    raw = bytearray(exe_path.read_bytes())
+    # Always start from clean v1.3 backup bytes so toggled patches apply idempotently
+    raw = bytearray(bak_path.read_bytes())
 
     if runflat:
         foff_rf = 0x006A9EC8 - 0x00400000
@@ -241,25 +244,65 @@ def apply_exe_patches(
         raw[foff_rf] = 0xEB
         print("[runflat] Patched 0x006A9EC8 (0x74 -> 0xEB): 100% spike-strip run-flat immunity active.")
 
-    if anti_bust:
-        # 0x00438260 (foff 0x38260): PursuitFormation::GetTimeToBust() virtual method (16-byte slot)
-        # Stock: D9 05 98 0E 89 00 C3 CC..CC (fld ds:0x890e98 [4.0s]; ret)
-        # Patch: push <bust_seconds>; fld dword ptr [esp]; lea esp, [esp+4]; ret (13 bytes, 0 register/flag clobbers)
-        foff_ab = 0x00438260 - 0x00400000
-        clean_sig = bytes.fromhex("d905980e8900c3cccccccccccccccccc")
-        cur_slot = bytes(raw[foff_ab : foff_ab + 16])
-        if cur_slot != clean_sig and not (cur_slot[0] == 0x68 and cur_slot[5:13] == bytes.fromhex("d904248d642404c3")):
-            raise RuntimeError("speed.exe does not match expected v1.3 signature at 0x00438260.")
-        patch = (
-            b"\x68" + struct.pack("<f", float(bust_seconds))  # push float32
-            + b"\xD9\x04\x24"                                 # fld dword ptr [esp]
-            + b"\x8D\x64\x24\x04"                             # lea esp, [esp+4]
-            + b"\xC3"                                         # ret
-            + b"\xCC\xCC\xCC"                                 # int3 padding to 16 bytes
+    if sky_ram:
+        # VehicleRigidBody::OnPrepareCollision (0x0069ABF0):
+        # 1. Player branch (0x0069AC59..0x0069ACEE, entered ONLY when IVehicle::IsPlayer() == true):
+        #    - Set Player mCollisionMassOverride ([ebp+0x16c]) = 70,000.0 kg (70 tons!) with zero driving-weight penalty!
+        #    - Jump unconditionally to EA's low-wedge COG scoop (0x0069ACA4) with -0.45m vertical scoop depth.
+        # 2. Victim branch (0x0069ACEE..0x0069AD39, entered when K-9 SUV / Cop / AI Racer / Traffic / Semi collides):
+        #    - When struck by DRIVER_HUMAN (0), apply GOATS Sky-Launch CrashReactionEntry at 0x0069AC70:
+        #      +1.15m raised vertical Collision COG + 0.12x collision mass/inertia scale -> launches struck cars sky-high!
+        foff_p = 0x0069AC59 - 0x00400000
+        if raw[foff_p : foff_p + 6] != bytes.fromhex("8b853c010000"):
+            raise RuntimeError("speed.exe does not match expected v1.3 signature at 0x0069AC59.")
+
+        # 0x0069AC59: mov dword ptr [ebp+0x16c], 70000.0f; jmp 0x0069ACA4
+        raw[foff_p : foff_p + 12] = (
+            b"\xC7\x85\x6C\x01\x00\x00" + struct.pack("<f", 70000.0) + b"\xEB\x3F"
         )
-        assert len(patch) == 16
+        # 0x0069AC68: float32(0.45) player low-wedge vertical scoop constant
+        foff_wedge = 0x0069AC68 - 0x00400000
+        raw[foff_wedge : foff_wedge + 4] = struct.pack("<f", 0.45)
+        # 0x0069AC70: 16-byte GOATS Sky-Launch CrashReactionEntry [spin=1.0, cog_y=+1.15m, cog_z=0.0, mass_scale=0.12]
+        foff_react = 0x0069AC70 - 0x00400000
+        raw[foff_react : foff_react + 16] = struct.pack("<4f", 1.0, 1.15, 0.0, 0.12)
+        # 0x0069ACDC: point Player fsub ds:[0x890f14] -> ds:[0x0069AC68] (0.45f)
+        foff_fsub = 0x0069ACDC - 0x00400000
+        raw[foff_fsub : foff_fsub + 4] = struct.pack("<I", 0x0069AC68)
+        # 0x0069ACF6: 6x NOP so K-9 SUVs & AI Racers without stock flip tables also sky-launch when hit by Player
+        foff_je = 0x0069ACF6 - 0x00400000
+        raw[foff_je : foff_je + 6] = b"\x90" * 6
+        # 0x0069AD1F: 5x NOP so ONLY DRIVER_HUMAN (eax == 0) triggers sky-launch (not AI-on-AI collisions)
+        foff_dc = 0x0069AD1F - 0x00400000
+        raw[foff_dc : foff_dc + 5] = b"\x90" * 5
+        # 0x0069AD2C..0x0069AD39 (14 bytes): mov edi, 0x0069AC70 + 9x NOP
+        foff_edi = 0x0069AD2C - 0x00400000
+        raw[foff_edi : foff_edi + 14] = b"\xBF" + struct.pack("<I", 0x0069AC70) + (b"\x90" * 9)
+        print("[sky-ram] Patched 0x0069AC59: 70-ton Player Juggernaut Wedge + Sky-Launch on K-9s/Cops/Racers/Traffic!")
+
+    if anti_bust:
+        # 1. 0x00444505: Force EA's native PreventPlayerBeingBusted zeroing of mBustTimerDelta ([esi+0x120] = 0)
+        foff_pb = 0x00444505 - 0x00400000
+        if raw[foff_pb : foff_pb + 2] != b"\x74\x06":
+            raise RuntimeError("speed.exe does not match expected v1.3 signature at 0x00444505.")
+        raw[foff_pb : foff_pb + 2] = b"\x90\x90"
+
+        # 2. 0x004445D7: Unconditionally bypass AIPursuit mIsBusted trigger (0F 85 rel32 -> 90 E9 rel32)
+        foff_bt = 0x004445D7 - 0x00400000
+        if raw[foff_bt : foff_bt + 6] != bytes.fromhex("0f8549010000"):
+            raise RuntimeError("speed.exe does not match expected v1.3 signature at 0x004445D7.")
+        raw[foff_bt : foff_bt + 2] = b"\x90\xE9"
+
+        # 3. 0x00438260: PursuitFormation box-in duration extended (4s -> bust_seconds)
+        foff_ab = 0x00438260 - 0x00400000
+        patch = (
+            b"\x68" + struct.pack("<f", float(bust_seconds))
+            + b"\xD9\x04\x24"
+            + b"\x8D\x64\x24\x04"
+            + b"\xC3\xCC\xCC\xCC"
+        )
         raw[foff_ab : foff_ab + 16] = patch
-        print(f"[anti-bust] Patched GetTimeToBust (0x00438260): police BUSTED timer extended from 4s -> {bust_seconds:.0f}s!")
+        print("[anti-bust] Patched PreventPlayerBeingBusted (0x00444505 & 0x004445D7): 100% Unbustable Immunity active!")
 
     exe_path.write_bytes(raw)
 
@@ -459,12 +502,18 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], ove
     cop_names = [
         "copmidsize", "copghost", "copmidsizeint", "copgto", "copgtoghost",
         "copsport", "copsporthench", "copsportghost", "copsuv", "copsuvl",
+        "copsuvpatrol", "cs_mustang_copsuv",
     ]
-    cop_roots = ({vlt_hash(c) for c in cop_names} | {0x230EB710}) if cfg.get("easy_flip_cops") else set()
-    traffic_roots = {0xDF9C02AC, vlt_hash("semi")} if cfg.get("light_traffic") else set()
-    ai_racer_roots = {0xA9811B93}
+    cop_exclude = {vlt_hash("cs_mustang_copsuv")}
+    cop_roots = ({vlt_hash(c) for c in cop_names} | {0xA9811B93, 0x38B38226}) if cfg.get("easy_flip_cops") else set()
+    # Include civilian traffic (0xDF9C02AC), semi-tractors (0x230EB710 / semi), and 10-ton trailers (0xCC4A9B89)
+    traffic_roots = (
+        {0xDF9C02AC, 0x230EB710, 0xCC4A9B89, vlt_hash("semi")} if cfg.get("light_traffic") else set()
+    )
+    # Include AI race opponents (racers = 0xA6ABC921, 0xD78FDF78) and pursuit AI (cops = 0xA9811B93)
+    ai_racer_roots = {0xA6ABC921, 0xD78FDF78, 0xA9811B93}
 
-    nodes_by_cls = {c: set(roots) for c in classes}
+    nodes_by_cls = {c: set(roots) - cop_exclude for c in classes}
     cop_by_cls = {c: set(cop_roots) for c in classes}
     traffic_by_cls = {c: set(traffic_roots) for c in classes}
     ai_racer_nodes = set(ai_racer_roots)
@@ -472,14 +521,14 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], ove
     all_collections = []
     for pos in range(0x55C48, 0x7D750, 4):
         nid, cls, parent = struct.unpack_from("<3I", data, pos)
-        if cls in classes:
+        if cls in classes and parent != 0xEFFECADD:
             boff = ptr_to_bin.get((pos + 0x1C) - 0x55C00)
             if boff is not None:
                 all_collections.append((cls, nid, parent, boff, pos))
 
     for _ in range(5):
         for cls, nid, parent, _, _ in all_collections:
-            if parent in nodes_by_cls[cls]:
+            if parent in nodes_by_cls[cls] and nid not in cop_exclude:
                 nodes_by_cls[cls].add(nid)
             if parent in cop_by_cls[cls]:
                 cop_by_cls[cls].add(nid)
@@ -502,26 +551,37 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], ove
     for cls_id, nid, _, bin_off, vlt_pos in all_collections:
         cname = classes[cls_id]
 
-        # 1. Player RigidBody collision specs (0xA6ABC921): Teflon wall-glide & zero impact spinouts!
+        # 1. RigidBody collision specs: Teflon wall-glide for Player + Sky-Flip elasticity for Cops/K-9s/Traffic!
         if cname == "rigidbodyspecs":
-            if cfg.get("unshakeable_impacts") and nid == 0xA6ABC921:
-                # DRAG_ANGULAR (+0x60..+0x68): instantly damps involuntary roll/pitch/spin on impact
-                set_f(bin_off + 0x60, 2.20)
-                set_f(bin_off + 0x64, 2.20)
-                set_f(bin_off + 0x68, 0.35)
-                # WALL_ELASTICITY (+0x70..+0x7C): zero angular kickback when hitting sharp corners/barriers
-                set_f(bin_off + 0x70, 0.00)
-                set_f(bin_off + 0x74, 0.00)
-                set_f(bin_off + 0x78, 0.00)
-                set_f(bin_off + 0x7C, 0.05)
-                # OBJ_FRICTION (+0xC8, +0xCC): cops, racers & street props slide off your armor without hooking
-                set_f(bin_off + 0xC8, 0.01)
-                set_f(bin_off + 0xCC, 0.005)
-                # WALL_FRICTION (+0xD8, +0xDC): Teflon wall glide — hitting corners never grabs or spins the car
-                set_f(bin_off + 0xD8, 0.005)
-                set_f(bin_off + 0xDC, 0.002)
-                # NATURAL_ANGULAR_DAMPING (+0xF4)
-                set_f(bin_off + 0xF4, 0.35)
+            if cfg.get("unshakeable_impacts"):
+                if nid == 0xA6ABC921:  # racers / player
+                    set_f(bin_off + 0x60, 2.20)
+                    set_f(bin_off + 0x64, 2.20)
+                    set_f(bin_off + 0x68, 0.35)
+                    set_f(bin_off + 0x50, 0.00)
+                    set_f(bin_off + 0x54, 0.00)
+                    set_f(bin_off + 0x58, 0.00)
+                    set_f(bin_off + 0x5C, 0.55)
+                    set_f(bin_off + 0x70, 0.00)
+                    set_f(bin_off + 0x74, 0.00)
+                    set_f(bin_off + 0x78, 0.00)
+                    set_f(bin_off + 0x7C, 0.05)
+                    set_f(bin_off + 0xC8, 0.01)
+                    set_f(bin_off + 0xCC, 0.005)
+                    set_f(bin_off + 0xD8, 0.005)
+                    set_f(bin_off + 0xDC, 0.002)
+                    set_f(bin_off + 0xF4, 0.35)
+                elif nid in (0xA9811B93, 0x38B38226, 0xDF9C02AC, 0x230EB710, 0xCC4A9B89):
+                    # Cops, K-9 SUVs (0x38B38226), Traffic, Semis & Trailers: high flip torque + skyward bounce!
+                    set_f(bin_off + 0x30, 4.50)
+                    set_f(bin_off + 0x34, 8.50)
+                    set_f(bin_off + 0x38, 3.50)
+                    set_f(bin_off + 0x50, 0.35)
+                    set_f(bin_off + 0x54, 0.45)
+                    set_f(bin_off + 0x58, 0.25)
+                    set_f(bin_off + 0x5C, 0.65)
+                    set_f(bin_off + 0xC8, 0.02)
+                    set_f(bin_off + 0xCC, 0.01)
             continue
 
         # 2. Pursuit Anti-Bust & Anti-Box-In VLT tuning across all 21 Heat/Pursuit nodes
@@ -536,45 +596,45 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], ove
                         fh, _, fflg = struct.unpack_from("<3I", data, ep)
                         if fflg == 0xEFFECADD:
                             continue
-                        if fh == 0x769E8D9E:      # BustSpeed (mph): 25 -> 1.5 mph (moving 2 mph cancels Bust!)
-                            set_f(ep + 4, 1.5)
-                        elif fh == 0xDB66950C:    # CollapseSpeed (mph): 90 -> 4.0 mph (stops cop box-in formations)
-                            set_f(ep + 4, 4.0)
-                        elif fh == 0x67A15750:    # BoxinTightness: 1.0 -> 0.15 (loose cop spacing)
-                            set_f(ep + 4, 0.15)
-                        elif fh == 0x858B1097:    # BoxinDuration: 8.0 -> 0.5s
+                        if fh == 0x769E8D9E:      # BustSpeed (mph): 25 -> 0.5 mph
                             set_f(ep + 4, 0.5)
+                        elif fh == 0xDB66950C:    # CollapseSpeed (mph): 90 -> 2.0 mph
+                            set_f(ep + 4, 2.0)
+                        elif fh == 0x67A15750:    # BoxinTightness: 1.0 -> 0.10
+                            set_f(ep + 4, 0.10)
+                        elif fh == 0x858B1097:    # BoxinDuration: 8.0 -> 0.25s
+                            set_f(ep + 4, 0.25)
             continue
 
-        # 3. Cap AI opponent MAXIMUM_AI_SPEED (+0x08)
+        # 3. Cap AI opponent & pursuit MAXIMUM_AI_SPEED (+0x08)
         if cname == "aivehicle" and ai_cap and nid in ai_racer_nodes:
             if get_f(bin_off + 0x08) > ai_cap:
                 set_f(bin_off + 0x08, ai_cap)
             continue
 
-        # 4. Easy-Flip Police cars & SUVs (580 kg + high roll center)
-        if nid in cop_by_cls[cls_id] and nid != 0x230EB710:
-            if cname == "pvehicle" and 900.0 <= get_f(bin_off + 0x38) <= 5000.0:
-                set_f(bin_off + 0x38, 580.0)
-                set_f(bin_off + 0x00, 0.30)
-                set_f(bin_off + 0x04, 0.40)
-                set_f(bin_off + 0x08, 0.42)
+        # 4. Sky-Flip Police cars & K-9 SUVs (320 kg + low inertia + high roll center)
+        if nid in cop_by_cls[cls_id]:
+            if cname == "pvehicle" and 800.0 <= get_f(bin_off + 0x38) <= 15000.0:
+                set_f(bin_off + 0x38, 320.0)
+                set_f(bin_off + 0x00, 0.22)
+                set_f(bin_off + 0x04, 0.28)
+                set_f(bin_off + 0x08, 0.28)
             elif cname == "chassis":
                 for off in (0x28, 0x2C, 0x30, 0x34, 0x38, 0x3C, 0x48, 0x4C):
-                    set_f(bin_off + off, get_f(bin_off + off) * (580.0 / 2200.0))
-                set_f(bin_off + 0x50, max(get_f(bin_off + 0x50), 9.0) + 4.8)
+                    set_f(bin_off + off, get_f(bin_off + off) * (320.0 / 2200.0))
+                set_f(bin_off + 0x50, max(get_f(bin_off + 0x50), 9.5) + 5.5)
             continue
 
-        # 5. Featherweight Civilian Traffic (including Semi/Cement trucks -> 420 kg so impacts never slow you down!)
-        if nid in traffic_by_cls[cls_id] and nid != 0xDF9C02AC:
+        # 5. Featherweight Traffic, Semi-Tractors & 10-Ton Trailers (350 kg -> fly out of your path!)
+        if nid in traffic_by_cls[cls_id] and nid not in (0xDF9C02AC, 0x230EB710, 0xCC4A9B89):
             if cname == "pvehicle" and get_f(bin_off + 0x38) >= 700.0:
-                set_f(bin_off + 0x38, 420.0)
-                set_f(bin_off + 0x00, 0.35)
-                set_f(bin_off + 0x04, 0.45)
-                set_f(bin_off + 0x08, 0.45)
+                set_f(bin_off + 0x38, 350.0)
+                set_f(bin_off + 0x00, 0.25)
+                set_f(bin_off + 0x04, 0.30)
+                set_f(bin_off + 0x08, 0.30)
             elif cname == "chassis":
                 old_sp = max(get_f(bin_off + 0x38), 300.0)
-                t_scale = 220.0 / old_sp
+                t_scale = 200.0 / old_sp
                 for off in (0x28, 0x2C, 0x30, 0x34, 0x38, 0x3C, 0x48, 0x4C):
                     set_f(bin_off + off, get_f(bin_off + off) * t_scale)
             continue
@@ -706,12 +766,16 @@ def interactive_menu(game_dir: Path) -> None:
         raw = input(f"  {label:<28} [default {default}]: ").strip()
         return float(raw) if raw else default
 
-    speed = ask("Top Speed       (1 - 12)", 10)
-    accel = ask("Acceleration    (1 - 12)", 10)
-    nitro = ask("Nitrous Power   (1 - 12)", 10)
-    grip  = ask("Cornering Grip  (1 - 12)", 10)
-    steer = ask("Sharp Turn-In   (1 - 10)", 8.5)
-    aicap = ask("AI Max Speed km/h (120-400)", 175)
+    try:
+        speed = ask("Top Speed       (1 - 12)", 10)
+        accel = ask("Acceleration    (1 - 12)", 10)
+        nitro = ask("Nitrous Power   (1 - 12)", 10)
+        grip  = ask("Cornering Grip  (1 - 12)", 10)
+        steer = ask("Sharp Turn-In   (1 - 12)", 10)
+        aicap = ask("AI Max Speed km/h (120-400)", 160)
+    except (KeyboardInterrupt, EOFError):
+        print("\n[goats-tuner] Cancelled — no files were changed.")
+        return
 
     tune_attributes(
         attr_path,
@@ -719,7 +783,7 @@ def interactive_menu(game_dir: Path) -> None:
         ["bmwm3gtre46", "bmwm3gtr", "mustanggt"],
         overrides={"speed": speed, "accel": accel, "nitro": nitro, "grip": grip, "steer": steer, "ai_cap": aicap},
     )
-    apply_exe_patches(exe_path, runflat=True, anti_bust=True, restore=False)
+    apply_exe_patches(exe_path, runflat=True, anti_bust=True, sky_ram=True, restore=False)
     apply_challenge_series_bmw(gp_path, restore=False)
     print("")
     inspect_top_cars(attr_path)
@@ -737,11 +801,12 @@ def main() -> None:
     parser.add_argument("--accel", type=float, help="Acceleration slider (1-12)")
     parser.add_argument("--nitro", type=float, help="Nitrous boost slider (1-12)")
     parser.add_argument("--grip", type=float, help="Cornering grip slider (1-12)")
-    parser.add_argument("--steer", type=float, help="Sharp cornering turn-in slider (1-10)")
-    parser.add_argument("--ai-cap", type=float, help="Cap AI opponent top speed in km/h (e.g. 175)")
+    parser.add_argument("--steer", type=float, help="Sharp cornering turn-in slider (1-12)")
+    parser.add_argument("--ai-cap", type=float, help="Cap AI opponent top speed in km/h (e.g. 160)")
     parser.add_argument("--runflat", action="store_true", help="Apply spike-strip run-flat immunity patch to speed.exe")
-    parser.add_argument("--anti-bust", action="store_true", help="Extend police BUSTED timer from 4s to 120s in speed.exe")
-    parser.add_argument("--bust-seconds", type=float, default=120.0, help="Seconds required for police to BUST you (default: 120)")
+    parser.add_argument("--anti-bust", action="store_true", help="Enable 100% unbustable police immunity in speed.exe")
+    parser.add_argument("--no-sky-ram", action="store_true", help="Disable 70-ton player sky-launch collision wedge in speed.exe")
+    parser.add_argument("--bust-seconds", type=float, default=120.0, help="Formation timeout seconds (default: 120)")
     parser.add_argument("--challenge-bmw", action="store_true", help="Override all Challenge Series events to spawn BMW M3 GTR")
     parser.add_argument("--inspect", action="store_true", help="Print live car performance rankings and exit")
     args = parser.parse_args()
@@ -769,11 +834,12 @@ def main() -> None:
         "ai_cap": args.ai_cap,
     }
     tune_attributes(attr_path, args.preset, args.cars.split(","), overrides=overrides)
-    if args.runflat or args.anti_bust or is_restore:
+    if exe_path.exists():
         apply_exe_patches(
             exe_path,
-            runflat=args.runflat,
-            anti_bust=args.anti_bust,
+            runflat=True if not is_restore else False,
+            anti_bust=True if not is_restore else False,
+            sky_ram=(not args.no_sky_ram) and (not is_restore),
             bust_seconds=args.bust_seconds,
             restore=is_restore,
         )

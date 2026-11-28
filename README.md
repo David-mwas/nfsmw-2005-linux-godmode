@@ -37,18 +37,18 @@
    - Pre-packs Wine's registry (`g_RacingResolution = 0x87800438`) to boot directly in crisp **1920×1080 Ultra** with zero intro/cutscene crashes.
    - Installs a proper rounded 256×256 GNOME/Ubuntu Dock & Desktop `.desktop` launcher (`StartupWMClass=speed.exe`) and symlinks `goats-tuner` into `~/.local/bin`.
 
-2. **Native Python VLT Physics, Sharp-Corner & Unshakeable Tank Modder (`mods/vlt_godmode.py` / `goats-tuner`)**
+2. **Native Python VLT Physics, Nimble Handling & 70-Ton Sky-Launch Juggernaut (`mods/vlt_godmode.py` / `goats-tuner`)**
    - Edits EA Black Box's `VPAK` / `VLT` binary database (`GLOBAL/attributes.bin`) directly on Linux using Bob Jenkins `lookup2` hashing (`0xABCDEF00`) and `PtrN` pointer tables.
-   - **King of Sharp & High-Speed Corners (`GOATS` Tune)**: Tunes `bmwm3gtre46` (Race), `0x39DAE0F8` (Career M3 GTR), `bmwm3gtr` (Street), and `mustanggt` with **~3,500+ HP/ton twin-turbo AWD bulldozer torque**, 4-stage speed-sensitive **`YAW_CONTROL`** (`[0.68, 0.98, 1.28, 1.48]`) + **`YAW_SPEED`** (`0.65`) for razor-sharp 90°/180° hairpins, **`6.73` Effective Grip** (`100%` maxed Safehouse `HandlingRating` bar), low `7.2` roll center, and `0.95` aero downforce.
-   - **Unshakeable Wall-Glide & Impact Stability (`rigidbodyspecs`)**: Drops player `WALL_FRICTION` (`+0xD8`) to `0.005` and `OBJ_FRICTION` (`+0xC8`) to `0.01` with `DRAG_ANGULAR` damping and high `TENSOR_SCALE` (`[3.2, 3.5, 1.45]`) — hitting sharp corner walls, guardrails, street props (`ImmobileCollisionsFix = 1`), oncoming traffic (`420 kg`), or cops (`580 kg`) **never spins or hooks your car**.
-   - **No AI Catch-Up / Speed Cap**: Disables rubberbanding (`NoCatchUp = 1`) and caps AI opponent `aivehicle` top speed so no racer ever outruns your tweaked BMWs.
+   - **Nimble Race-Car Handling + Maxed UI Bar (`GOATS` Tune)**: Keeps driving weight at a nimble **`1,450 kg`** (zero heavy-truck cornering inertia!) with **~3,500+ HP/ton twin-turbo AWD power**, 4-stage speed-sensitive **`YAW_CONTROL`** + **`YAW_SPEED`** for razor-sharp 90°/180° hairpins, **`6.5+` Effective Grip**, **`100%` maxed Safehouse `HandlingRating` bar**, low `7.2` roll center, and `0.95` aero downforce across `bmwm3gtre46` (Race), `0x39DAE0F8` (Career M3 GTR), `bmwm3gtr` (Street), and `mustanggt`.
+   - **70-Ton Sky-Launch Ramming Wedge (`speed.exe` `0x0069AC59`) & Teflon Wall-Glide (`rigidbodyspecs`)**: Hooks `VehicleRigidBody::OnPrepareCollision` so **only the human player's car** hits with **`70,000 kg` (70 tons)** of collision mass and a `-0.45m` low snowplow wedge while scaling struck K-9 SUVs (`320 kg`), police cars, AI opponent racers, traffic, and 18-wheeler semis/trailers (`350 kg`) to `0.12×` mass with `+1.15m` raised COG — **launching every car you hit sky-high into the air out of your way** without adding a single kilogram of weight to your steering! Player `WALL_FRICTION` (`0.005`) and `OBJ_FRICTION` (`0.01`) keep corner barrier contacts completely spin-proof.
+   - **No AI Catch-Up / Speed Cap**: Disables rubberbanding (`NoCatchUp = 1`) and caps AI opponent `aivehicle` (`0xA6ABC921`) top speed so no racer ever outruns your tweaked BMWs.
 
 3. **All 70 Challenge Series Events in Your BMW M3 GTR (`--challenge-bmw`)**
    - Re-points `CS_CAR_*` `PtrN` string references in `GLOBAL/gameplay.bin` to `e3_demo_bmw` so every Challenge Series event (#1–#70) puts you behind the wheel of your God-Mode BMW M3 GTR instead of forced slow loaner cars.
 
-4. **100% Kevlar Run-Flat Immunity (`--runflat`) & Police Bust Resistance (`--anti-bust`)**
+4. **100% Kevlar Run-Flat Immunity (`--runflat`) & Unbustable Police Shield (`--anti-bust`)**
    - **Run-Flat Tires**: Surgical 1-byte patch at `0x006A9EC8` (`0x74` `je` → `0xEB` `jmp`) in `speed.exe` v1.3 so police spike strips never blow your tires.
-   - **Anti-Bust Shield**: Patches `PursuitFormation::GetTimeToBust` (`0x00438260` in `speed.exe`) from **4 seconds → 120 seconds** AND lowers VLT `pursuitlevels` `BustSpeed` (`1.5 mph`), `CollapseSpeed` (`4.0 mph`), and `BoxinTightness` (`0.15`) so cops stop boxing you against walls and creeping even 2 mph immediately cancels the `BUSTED` meter.
+   - **100% Unbustable Shield**: Activates EA's native `PreventPlayerBeingBusted` zeroing (`0x00444505`) and bypasses `AIPursuit`'s `mIsBusted` trigger (`0x004445D7`) in `speed.exe` alongside anti-box-in VLT `pursuitlevels` tuning — even if K-9 SUVs surround you at Heat `x5`, you can **never** be `BUSTED`, while Pursuits, Bounty, Milestones, and `EVADE` / `COOLDOWN` work normally.
 
 5. **Checksum-Verified `GOATS` 100% Safehouse Save Profile**
    - Pre-installed `GOATS` save (`saves/GOATS/GOATS`) with `$99,999,999` cash, completed Blacklist Career, and a stacked Safehouse garage ready for Free Roam, Pursuits, and Career races alongside your personal profile.
@@ -101,6 +101,8 @@ goats-tuner --preset restore
 | **FPS drops on integrated Intel Iris Xe** | Multi-pass real-time cubemap reflection shaders (`HDReflections`) + 4096px shadows saturate integrated GPU bandwidth. | Tuned to native 1080p SMAA + 2048px shadows (`FusionFix`) for a rock-solid locked **60 FPS**. |
 | **Safehouse `HANDLING` bar stuck at 75% on BMW M3 GTR** | `speed.exe` (`0x678CE0` / `0x677F80`) interpolates `pvehicle.HandlingRating` (`0xAACBE2E7`, `[75.0, 100.0]`) by shop part level, which is always `0` on non-upgradeable Bonus cars; Career also uses child node `0x39DAE0F8`. | Patched `HandlingRating` to `[100.0, 100.0]` AND boosted `tires.GRIP_SCALE`, rear-biased `STATIC_GRIP` / `DYNAMIC_GRIP`, `SECTION_WIDTH`, and `AERO_COEFFICIENT` across **all** BMW nodes (`0x4E085FB3`, `0x39DAE0F8`, `0xCD88083F`, `0x7FB883AF`, `0xF9DC5F64`). |
 | **Losing control on police spike strips** | Wheel loop at `0x006A9EC8` zeroes throttle and cuts grip by 90% when punctured. | 1-byte jump patch at `0x006A9EC8` (`0x74` → `0xEB`) with `.bak` backup. |
+| **Heavy cornering vs. weak K-9 / racer ramming** | Raising `pvehicle.MASS` makes cornering sluggish (`F = mv²/r`) yet still fails to flip K-9 SUVs (`copsuv` `OBJ_MOMENT_SCALE = 1.2`) or same-mass AI racers. | Kept driving weight nimble (`1,450 kg`) and hooked `VehicleRigidBody::OnPrepareCollision` (`0x0069AC59`) for **70-ton player collision mass + `-0.45m` wedge** and `+1.15m` / `0.12×` sky-launch on struck vehicles. |
+| **Getting `BUSTED` when boxed in by K-9 SUVs** | `AIPursuit` accumulates `mBustTimer` (`[esi+0x11c]`) up to `5.0s` (`0x004445CC`) when pinned below `BustSpeed`. | Forced EA's `PreventPlayerBeingBusted` zeroing (`0x00444505`) + unconditional `mIsBusted` bypass (`0x004445D7`) so `BUSTED` never triggers. |
 
 ---
 
