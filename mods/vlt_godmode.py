@@ -105,25 +105,26 @@ PRESETS = {
         "nos_cap": 14.0,
     },
     "godmode": {
-        "mass": 5500.0,
-        "torque_curve": [2800.0, 4100.0, 5400.0, 6500.0, 7100.0, 7000.0, 6750.0, 6450.0, 6100.0],
-        "max_rpm": 12200.0,
-        "red_line": 11200.0,
-        "low_boost": 0.75,
-        "high_boost": 0.85,
-        "psi": 40.0,
-        "spool": 0.005,
-        "torque_split": 0.45,
-        "shift_speed": 0.025,
-        "final_gear": 2.00,
-        "static_grip": (4.75, 4.95),
-        "dynamic_grip": (4.25, 4.45),
-        "steering": 1.32,
-        "aero": 0.90,
-        "drag": 0.09,
-        "yaw_tensor": 0.68,
-        "nos_boost": 3.0,
-        "nos_cap": 16.0,
+        "mass": 9500.0,
+        "torque_curve": [1450.0, 2250.0, 3150.0, 3950.0, 4450.0, 4350.0, 4050.0, 3750.0, 3500.0],
+        "max_rpm": 9800.0,
+        "red_line": 8900.0,
+        "low_boost": 0.35,
+        "high_boost": 0.45,
+        "psi": 24.0,
+        "spool": 0.04,
+        "torque_split": 0.40,
+        "shift_speed": 0.08,
+        "final_gear": 2.55,
+        "static_grip": (3.05, 3.30),
+        "dynamic_grip": (2.85, 3.10),
+        "steering": 0.95,
+        "aero": 0.55,
+        "drag": 0.16,
+        "yaw_tensor": 1.50,
+        "nos_boost": 1.85,
+        "nos_cap": 14.0,
+        "easy_flip_cops": True,
     },
 }
 
@@ -265,7 +266,13 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str]) -> 
     if vlt_hash("mustanggt") in roots:
         roots.update({0x8DE6D545, 0x2BF68334})  # Mustang GT top upgrade + base induction
     exclude_ai = {0x39DAE0F8}  # Keep nerfed boss/prologue AI node slow so Razor gets smoked
+    cop_names = [
+        "copmidsize", "copghost", "copmidsizeint", "copgto", "copgtoghost",
+        "copsport", "copsporthench", "copsportghost", "copsuv", "copsuvl",
+    ]
+    cop_roots = {vlt_hash(c) for c in cop_names} if cfg.get("easy_flip_cops") else set()
     nodes_by_cls = {c: set(roots) for c in classes}
+    cop_by_cls = {c: set(cop_roots) for c in classes}
 
     all_collections = []
     for pos in range(0x55C48, 0x7D750, 4):
@@ -279,6 +286,8 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str]) -> 
         for cls, nid, parent, _ in all_collections:
             if parent in nodes_by_cls[cls] and nid not in exclude_ai:
                 nodes_by_cls[cls].add(nid)
+            if parent in cop_by_cls[cls]:
+                cop_by_cls[cls].add(nid)
 
     def set_f(off: int, val: float) -> None:
         struct.pack_into("<f", data, off, float(val))
@@ -288,16 +297,28 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str]) -> 
 
     mass_new = cfg["mass"]
     for cls_id, nid, _, bin_off in all_collections:
+        cname = classes[cls_id]
+        if nid in cop_by_cls[cls_id]:
+            if cname == "pvehicle" and 1000.0 <= get_f(bin_off + 0x38) <= 4000.0:
+                set_f(bin_off + 0x38, 620.0)
+                set_f(bin_off + 0x00, 0.32)
+                set_f(bin_off + 0x04, 0.42)
+                set_f(bin_off + 0x08, 0.45)
+            elif cname == "chassis":
+                for off in (0x28, 0x2C, 0x30, 0x34, 0x38, 0x3C, 0x48, 0x4C):
+                    set_f(bin_off + off, get_f(bin_off + off) * (620.0 / 2200.0))
+                set_f(bin_off + 0x50, max(get_f(bin_off + 0x50), 9.0) + 4.5)
+            continue
+
         if nid not in nodes_by_cls[cls_id] or nid in exclude_ai:
             continue
-        cname = classes[cls_id]
 
         if cname == "pvehicle":
             old_mass = get_f(bin_off + 0x38)
-            if 700.0 <= old_mass <= 6000.0:
+            if 700.0 <= old_mass <= 12000.0:
                 set_f(bin_off + 0x38, mass_new)
-                set_f(bin_off + 0x00, 0.85)
-                set_f(bin_off + 0x04, 1.40)
+                set_f(bin_off + 0x00, 1.85)
+                set_f(bin_off + 0x04, 2.20)
                 set_f(bin_off + 0x08, cfg["yaw_tensor"])
 
         elif cname == "chassis":
@@ -322,7 +343,7 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str]) -> 
             set_f(bin_off + 0x58, cfg["red_line"])
 
         elif cname == "transmission":
-            ratios = [3.20, 0.0, 3.85, 2.42, 1.65, 1.22, 0.94, 0.72]
+            ratios = [1.15, 0.0, 3.55, 2.28, 1.58, 1.20, 0.96, 0.78]
             for idx_r, rval in enumerate(ratios):
                 set_f(bin_off + 0x08 + idx_r * 4, rval)
             set_f(bin_off + 0x70, cfg["torque_split"])
@@ -337,9 +358,10 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str]) -> 
             set_f(bin_off + 0x48, cfg["steering"])
 
         elif cname == "brakes":
-            set_f(bin_off + 0x08, 3200.0)
-            set_f(bin_off + 0x0C, 3800.0)
-            set_f(bin_off + 0x10, 5200.0)
+            b_scale = mass_new / 1300.0 * 1.15
+            set_f(bin_off + 0x08, 475.0 * b_scale)
+            set_f(bin_off + 0x0C, 600.0 * b_scale)
+            set_f(bin_off + 0x10, 900.0 * b_scale)
 
         elif cname == "ecar":
             wf, wr = 0.935, 0.950
