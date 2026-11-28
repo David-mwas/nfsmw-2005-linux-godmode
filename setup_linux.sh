@@ -59,18 +59,10 @@ curl -fSL -o "$TMP_DL/exopts.zip" \
 unzip -qo "$TMP_DL/exopts.zip" -d "$TMP_DL/exopts"
 cp -f "$TMP_DL/exopts/scripts/NFSMWExtraOptions.asi" "$GAME_DIR/scripts/"
 
-# 4. Download & install NFSMW HD Reflections
-echo "==> Downloading NFSMW HD Reflections..."
-curl -fSL -o "$TMP_DL/hdr.zip" \
-    "https://nfsmods.xyz/uploads/mods/3363/a486f3-NFS%20HD%20Reflections.zip"
-unzip -qo "$TMP_DL/hdr.zip" -d "$TMP_DL/hdr"
-cp -f "$TMP_DL/hdr/NFS HD Reflections/NFSMWHDReflections/scripts/NFSMWHDReflections.asi" "$GAME_DIR/scripts/"
-
-# 5. Copy pre-tuned mod configs
-echo "==> Installing pre-tuned FusionFix, ExtraOptions, and HDReflections configs..."
+# 4. Copy pre-tuned mod configs (FusionFix + ExtraOptions)
+echo "==> Installing pre-tuned FusionFix and ExtraOptions configs..."
 cp -f "$REPO_DIR/configs/NFSMWExtraOptionsSettings.ini" "$GAME_DIR/scripts/"
 cp -f "$REPO_DIR/configs/NFSMostWanted.FusionFix.cfg" "$GAME_DIR/scripts/"
-cp -f "$REPO_DIR/configs/NFSMWHDReflections.ini" "$GAME_DIR/scripts/"
 
 # 6. Skip story/tutorial cutscenes cleanly by removing .vp6 files from MOVIES/
 if compgen -G "$GAME_DIR/MOVIES/*.vp6" >/dev/null; then
