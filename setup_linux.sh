@@ -128,9 +128,13 @@ if [[ -f "$REPO_DIR/saves/GOATS/GOATS" ]]; then
     echo "==> Installed GOATS 100% Completed Career Safehouse save profile."
 fi
 
-# 9. Apply VLT God-Mode physics + stance + run-flat spike-strip immunity + Challenge Series BMW M3 GTR
-echo "==> Applying VLT God-Mode Physics, Challenge Series BMW Override & Run-Flat Patch..."
-python3 "$REPO_DIR/mods/vlt_godmode.py" --game-dir "$GAME_DIR" --preset godmode --runflat --challenge-bmw
+# 9. Apply VLT GOATS physics + maxed handling + stance + run-flat immunity + Challenge Series BMW M3 GTR
+echo "==> Applying VLT GOATS Physics, Maxed Handling, Challenge Series BMW Override & Run-Flat Patch..."
+python3 "$REPO_DIR/mods/vlt_godmode.py" --game-dir "$GAME_DIR" --preset goats --runflat --challenge-bmw
+
+mkdir -p "$HOME/.local/bin"
+chmod +x "$REPO_DIR/mods/vlt_godmode.py"
+ln -sf "$REPO_DIR/mods/vlt_godmode.py" "$HOME/.local/bin/goats-tuner"
 
 # 10. Install icon & Desktop/App Menu shortcuts (with StartupWMClass=speed.exe)
 if [[ -f "$REPO_DIR/assets/nfs-most-wanted.png" ]]; then

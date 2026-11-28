@@ -77,12 +77,14 @@ PRESETS = {
         "torque_split": 0.38,
         "shift_speed": 0.06,
         "final_gear": 2.65,
+        "grip_scale": (1.15, 1.20),
         "static_grip": (3.05, 3.25),
         "dynamic_grip": (2.80, 3.00),
         "steering": 1.00,
         "aero": 0.48,
         "drag": 0.19,
         "yaw_tensor": 1.10,
+        "handling_rating": 92.0,
         "nos_boost": 1.90,
         "nos_cap": 12.0,
         "easy_flip_cops": True,
@@ -100,12 +102,14 @@ PRESETS = {
         "torque_split": 0.42,
         "shift_speed": 0.045,
         "final_gear": 2.25,
-        "static_grip": (3.45, 3.70),
-        "dynamic_grip": (3.20, 3.45),
-        "steering": 1.04,
-        "aero": 0.62,
+        "grip_scale": (1.22, 1.28),
+        "static_grip": (4.15, 4.50),
+        "dynamic_grip": (3.85, 4.20),
+        "steering": 1.05,
+        "aero": 0.78,
         "drag": 0.12,
-        "yaw_tensor": 1.10,
+        "yaw_tensor": 1.14,
+        "handling_rating": 100.0,
         "nos_boost": 2.65,
         "nos_cap": 16.0,
         "easy_flip_cops": True,
@@ -123,12 +127,14 @@ PRESETS = {
         "torque_split": 0.42,
         "shift_speed": 0.04,
         "final_gear": 2.15,
-        "static_grip": (3.55, 3.85),
-        "dynamic_grip": (3.30, 3.60),
-        "steering": 1.05,
-        "aero": 0.68,
+        "grip_scale": (1.25, 1.30),
+        "static_grip": (4.35, 4.70),
+        "dynamic_grip": (4.05, 4.40),
+        "steering": 1.06,
+        "aero": 0.85,
         "drag": 0.10,
-        "yaw_tensor": 1.12,
+        "yaw_tensor": 1.15,
+        "handling_rating": 100.0,
         "nos_boost": 3.00,
         "nos_cap": 18.0,
         "easy_flip_cops": True,
@@ -171,10 +177,14 @@ def apply_slider_overrides(
         out["nos_cap"] = round(8.0 + n * 1.0, 1)
     if grip is not None:
         g = max(1.0, min(12.0, float(grip)))
-        fg = round(2.20 + (g / 10.0) * 1.45, 2)
-        rg = round(fg + 0.28, 2)  # Rear > Front keeps tail rock-steady!
+        fg = round(2.35 + (g / 10.0) * 2.00, 2)
+        rg = round(fg + 0.35, 2)  # Rear > Front keeps tail rock-steady!
+        gs = round(1.05 + (g / 10.0) * 0.20, 3)
+        out["grip_scale"] = (gs, round(gs + 0.05, 3))
         out["static_grip"] = (fg, rg)
-        out["dynamic_grip"] = (round(fg - 0.25, 2), round(rg - 0.25, 2))
+        out["dynamic_grip"] = (round(fg - 0.30, 2), round(rg - 0.30, 2))
+        out["aero"] = round(0.40 + (g / 10.0) * 0.45, 2)
+        out["handling_rating"] = round(min(100.0, 50.0 + (g / 10.0) * 50.0), 1)
     if steer is not None:
         st = max(1.0, min(10.0, float(steer)))
         out["steering"] = round(0.88 + (st / 10.0) * 0.22, 3)    # 0.88..1.10 safe non-twitchy range
@@ -279,6 +289,7 @@ def inspect_top_cars(attr_path: Path) -> None:
     }
     db = {c: {} for c in classes.values()}
     parent_map = {c: {} for c in classes.values()}
+    hr_ui: dict[int, float] = {}
     for pos in range(0x55C48, 0x7D750, 4):
         nid, cls, parent = struct.unpack_from("<3I", data, pos)
         if cls in classes:
@@ -286,6 +297,18 @@ def inspect_top_cars(attr_path: Path) -> None:
             if boff is not None:
                 db[classes[cls]][nid] = boff
                 parent_map[classes[cls]][nid] = parent
+                if cls == 0x4A97EC8F and nid in hash_to_car:
+                    num_opt = struct.unpack_from("<I", data, pos + 0x0C)[0]
+                    num_inl = struct.unpack_from("<I", data, pos + 0x18)[0]
+                    opt_base = pos + 0x20 + num_inl * 4
+                    for idx_o in range(num_opt):
+                        ep = opt_base + idx_o * 12
+                        if ep + 12 <= len(data):
+                            fh, fmk, _ = struct.unpack_from("<3I", data, ep)
+                            if fh == 0xAACBE2E7 and fmk == 0xEFFECADD:
+                                hboff = ptr_to_bin.get((ep + 4) - 0x55C00)
+                                if hboff is not None:
+                                    hr_ui[nid] = struct.unpack_from("<f", data, hboff + 0x08)[0]
 
     def get_f(off: int) -> float:
         return struct.unpack_from("<f", data, off)[0]
@@ -320,21 +343,23 @@ def inspect_top_cars(attr_path: Path) -> None:
     for nid, boff in db["tires"].items():
         r = root_of("tires", nid)
         if r:
-            gr = (get_f(boff + 0x38) + get_f(boff + 0x3C)) / 2.0
+            gs = (get_f(boff + 0x18) + get_f(boff + 0x1C)) / 2.0
+            gr = ((get_f(boff + 0x38) + get_f(boff + 0x3C)) / 2.0) * gs
             if gr > best_grip.get(r, (0.0, 0.0))[0]:
                 best_grip[r] = (gr, get_f(boff + 0x48))
 
-    print(f"{'Car':<18} {'Mass(kg)':>8} {'EffHP':>8} {'HP/ton':>8} {'Grip':>6} {'Steer':>6} {'Aero':>6} {'Drag':>6}")
-    print("-" * 70)
+    print(f"{'Car':<18} {'Mass(kg)':>8} {'EffHP':>8} {'HP/ton':>8} {'EffGrip':>7} {'HndUI%':>7} {'Steer':>6} {'Aero':>6} {'Drag':>6}")
+    print("-" * 79)
     for cname, h in car_entries:
         if h not in db["pvehicle"]:
             continue
         mass = get_f(db["pvehicle"][h] + 0x38)
         eff_hp = best_hp.get(h, 0.0) * (1.0 + max(0.0, best_bst.get(h, 0.0)))
         gr, st = best_grip.get(h, (0.0, 0.0))
+        hui = hr_ui.get(h, 0.0)
         aero = get_f(db["chassis"][h] + 0x68)
         drag = get_f(db["chassis"][h] + 0x70)
-        print(f"{cname:<18} {mass:8.0f} {eff_hp:8.0f} {eff_hp * 1000 / mass:8.0f} {gr:6.2f} {st:6.2f} {aero:6.2f} {drag:6.2f}")
+        print(f"{cname:<18} {mass:8.0f} {eff_hp:8.0f} {eff_hp * 1000 / mass:8.0f} {gr:7.2f} {hui:6.0f}% {st:6.2f} {aero:6.2f} {drag:6.2f}")
 
 
 def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], overrides: dict | None = None) -> None:
@@ -394,10 +419,10 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], ove
         if cls in classes:
             boff = ptr_to_bin.get((pos + 0x1C) - 0x55C00)
             if boff is not None:
-                all_collections.append((cls, nid, parent, boff))
+                all_collections.append((cls, nid, parent, boff, pos))
 
     for _ in range(5):
-        for cls, nid, parent, _ in all_collections:
+        for cls, nid, parent, _, _ in all_collections:
             if parent in nodes_by_cls[cls]:
                 nodes_by_cls[cls].add(nid)
             if parent in cop_by_cls[cls]:
@@ -416,7 +441,7 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], ove
     torque_curve = [round(peak_tq * s, 1) for s in BASE_CURVE_SHAPE]
     ai_cap = cfg.get("ai_racer_speed_cap")
 
-    for cls_id, nid, _, bin_off in all_collections:
+    for cls_id, nid, _, bin_off, vlt_pos in all_collections:
         cname = classes[cls_id]
 
         # Cap AI opponent MAXIMUM_AI_SPEED (+0x08) so no AI racer can ever outrun your GOATS BMWs!
@@ -448,6 +473,20 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], ove
                 set_f(bin_off + 0x00, 1.75)
                 set_f(bin_off + 0x04, 2.00)
                 set_f(bin_off + 0x08, cfg["yaw_tensor"])
+            # Max out Safehouse / Car Select UI HandlingRating (0xAACBE2E7 -> [min_rating, max_rating])
+            num_opt = struct.unpack_from("<I", data, vlt_pos + 0x0C)[0]
+            num_inl = struct.unpack_from("<I", data, vlt_pos + 0x18)[0]
+            opt_base = vlt_pos + 0x20 + num_inl * 4
+            hr_val = cfg.get("handling_rating", 100.0)
+            for idx_o in range(num_opt):
+                ep = opt_base + idx_o * 12
+                if ep + 12 <= len(data):
+                    fh, fmk, _ = struct.unpack_from("<3I", data, ep)
+                    if fh == 0xAACBE2E7 and fmk == 0xEFFECADD:
+                        hr_boff = ptr_to_bin.get((ep + 4) - 0x55C00)
+                        if hr_boff is not None and hr_boff != 0x2DBDC:
+                            set_f(hr_boff + 0x08, hr_val)
+                            set_f(hr_boff + 0x0C, max(hr_val, 100.0))
 
         elif cname == "chassis":
             scale = mass_new / 1350.0
@@ -479,10 +518,14 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], ove
             set_f(bin_off + 0x80, cfg["final_gear"])
 
         elif cname == "tires":
+            set_f(bin_off + 0x18, cfg["grip_scale"][0])
+            set_f(bin_off + 0x1C, cfg["grip_scale"][1])
             set_f(bin_off + 0x20, cfg["dynamic_grip"][0])
             set_f(bin_off + 0x24, cfg["dynamic_grip"][1])
             set_f(bin_off + 0x38, cfg["static_grip"][0])
             set_f(bin_off + 0x3C, cfg["static_grip"][1])
+            set_f(bin_off + 0x40, max(get_f(bin_off + 0x40), 315.0))
+            set_f(bin_off + 0x44, max(get_f(bin_off + 0x44), 345.0))
             set_f(bin_off + 0x48, cfg["steering"])
 
         elif cname == "brakes":
