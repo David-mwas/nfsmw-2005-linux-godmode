@@ -1,0 +1,14 @@
+# Ignore proprietary game binaries, backups, and Wine prefix files
+*.exe
+*.bak
+*.bun
+*.BUN
+*.lzc
+*.vp6
+*.iso
+*.zip
+attributes.bin
+drive_c/
+dosdevices/
+__pycache__/
+*.pyc

@@ -1,0 +1,14 @@
+game:
+  arch: win32
+  exe: /home/dmwas/Games/NFS Most Wanted/speed.exe
+  prefix: /home/dmwas/Games/NFS Most Wanted
+  working_dir: /home/dmwas/Games/NFS Most Wanted
+system:
+  gamemode: true
+  locale: ''
+wine:
+  dxvk: true
+  overrides:
+    d3d9: n
+    d3dx9_43: n
+    dinput8: n,b
