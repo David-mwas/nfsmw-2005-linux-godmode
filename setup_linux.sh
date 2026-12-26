@@ -65,6 +65,18 @@ curl -fSL -o "$TMP_DL/unlimiter.zip" \
 unzip -qo "$TMP_DL/unlimiter.zip" "Binary/scripts/*" -d "$TMP_DL/ul"
 cp -rf "$TMP_DL/ul/Binary/scripts/"* "$GAME_DIR/scripts/"
 
+echo "==> Downloading Xbox 360 XenonEffects & FusionRainDroplets..."
+curl -fSL -o "$TMP_DL/xenon.zip" \
+    "https://github.com/xan1242/NFSMW_XenonEffects/releases/download/1.02/NFSMW_XenonEffects.zip"
+unzip -qo "$TMP_DL/xenon.zip" -d "$TMP_DL/xenon"
+cp -f "$TMP_DL/xenon/GLOBAL/XenonEffects.tpk" "$GAME_DIR/GLOBAL/"
+cp -f "$TMP_DL/xenon/scripts/"* "$GAME_DIR/scripts/"
+
+curl -fSL -o "$TMP_DL/rain.zip" \
+    "https://github.com/ThirteenAG/FusionRainDroplets/releases/download/nfsmw/NFSMostWanted.FusionRainDroplets.zip"
+unzip -qo "$TMP_DL/rain.zip" -d "$TMP_DL/rain"
+cp -f "$TMP_DL/rain/NFSMostWanted.FusionRainDroplets.asi" "$GAME_DIR/scripts/"
+
 # 4. Copy pre-tuned mod configs (FusionFix + ExtraOptions + Unlimiter)
 echo "==> Installing pre-tuned FusionFix (Xbox 360 Gamma + Soft Shadows), ExtraOptions (Time-of-Day) & Unlimiter configs..."
 cp -f "$REPO_DIR/configs/NFSMWExtraOptionsSettings.ini" "$GAME_DIR/scripts/"
@@ -140,9 +152,10 @@ echo "==> Applying VLT GOATS Physics (All Cars), Wall-Glide, Sharp-Corner Yaw, H
 python3 "$REPO_DIR/mods/vlt_godmode.py" --game-dir "$GAME_DIR" --preset goats --cars all --runflat --hard-bust --challenge-bmw
 
 mkdir -p "$HOME/.local/bin"
-chmod +x "$REPO_DIR/mods/vlt_godmode.py" "$REPO_DIR/scripts/launch_nfsmw.sh"
+chmod +x "$REPO_DIR/mods/vlt_godmode.py" "$REPO_DIR/scripts/launch_nfsmw.sh" "$REPO_DIR/scripts/install_addon.sh"
 ln -sf "$REPO_DIR/mods/vlt_godmode.py" "$HOME/.local/bin/goats-tuner"
 ln -sf "$REPO_DIR/scripts/launch_nfsmw.sh" "$HOME/.local/bin/nfsmw-launch"
+ln -sf "$REPO_DIR/scripts/install_addon.sh" "$HOME/.local/bin/nfsmw-install-addon"
 
 # 10. Install icon & Desktop/App Menu shortcuts with auto save-backup + right-click Mode Switcher
 if [[ -f "$REPO_DIR/assets/nfs-most-wanted.png" ]]; then
