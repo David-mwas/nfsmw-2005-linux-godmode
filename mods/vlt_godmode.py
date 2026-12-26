@@ -63,7 +63,7 @@ def vlt_hash(text: str) -> int:
 
 
 # High low-RPM bulldozer torque so even at 0 MPH against a wall/pile of cops, all 4 wheels claw out instantly
-BASE_CURVE_SHAPE = [0.75, 0.88, 0.96, 1.00, 1.00, 0.98, 0.94, 0.90, 0.86]
+BASE_CURVE_SHAPE = [0.88, 0.94, 0.98, 1.00, 1.00, 0.99, 0.96, 0.92, 0.88]
 
 PRESETS = {
     "mild": {
@@ -94,7 +94,7 @@ PRESETS = {
         "easy_flip_cops": True,
         "light_traffic": True,
         "unshakeable_impacts": True,
-        "anti_bust_vlt": True,
+        "anti_bust_vlt": "hard",
         "ai_racer_speed_cap": 250.0,
     },
     "godmode": {
@@ -125,21 +125,21 @@ PRESETS = {
         "easy_flip_cops": True,
         "light_traffic": True,
         "unshakeable_impacts": True,
-        "anti_bust_vlt": True,
+        "anti_bust_vlt": "hard",
         "ai_racer_speed_cap": 185.0,
     },
     "goats": {
         "mass": 1450.0,
-        "peak_torque": 1880.0,
-        "max_rpm": 10400.0,
-        "red_line": 9400.0,
-        "low_boost": 0.65,
-        "high_boost": 0.74,
-        "psi": 36.0,
-        "spool": 0.01,
+        "peak_torque": 2200.0,
+        "max_rpm": 10600.0,
+        "red_line": 9600.0,
+        "low_boost": 0.78,
+        "high_boost": 0.88,
+        "psi": 40.0,
+        "spool": 0.005,
         "torque_split": 0.46,
-        "shift_speed": 0.038,
-        "final_gear": 2.15,
+        "shift_speed": 0.032,
+        "final_gear": 2.75,
         "grip_scale": (1.30, 1.36),
         "static_grip": (4.65, 5.05),
         "dynamic_grip": (4.35, 4.75),
@@ -148,19 +148,19 @@ PRESETS = {
         "steering": 1.08,
         "aero": 0.95,
         "roll_center": 7.2,
-        "drag": 0.10,
+        "drag": 0.08,
         "tensor_scale": (2.20, 2.40, 1.06),
         "handling_rating": 100.0,
-        "nos_boost": 3.10,
-        "nos_cap": 18.0,
+        "nos_boost": 3.80,
+        "nos_cap": 40.0,
         "easy_flip_cops": True,
         "light_traffic": True,
         "unshakeable_impacts": True,
-        "anti_bust_vlt": True,
-        "ai_racer_speed_cap": 175.0,
+        "anti_bust_vlt": "hard",
+        "ai_racer_speed_cap": 210.0,
     },
 }
-PRESETS["extreme"] = PRESETS["goats"]
+PRESETS["extreme"] = dict(PRESETS["goats"])
 
 
 def build_ptr_map(data: bytes | bytearray) -> dict[int, int]:
@@ -185,11 +185,11 @@ def apply_slider_overrides(
     out = dict(cfg)
     if speed is not None:
         s = max(1.0, min(12.0, float(speed)))
-        out["final_gear"] = round(3.20 - (s / 10.0) * 1.05, 3)
-        out["drag"] = round(max(0.08, 0.28 - (s / 10.0) * 0.18), 3)
+        out["final_gear"] = round(3.40 - (s / 10.0) * 0.65, 3)
+        out["drag"] = round(max(0.06, 0.24 - (s / 10.0) * 0.16), 3)
     if accel is not None:
         a = max(1.0, min(12.0, float(accel)))
-        out["peak_torque"] = round(680.0 + (a / 10.0) * 1200.0, 1)
+        out["peak_torque"] = round(800.0 + (a / 10.0) * 1400.0, 1)
     if nitro is not None:
         n = max(1.0, min(12.0, float(nitro)))
         out["nos_boost"] = round(1.0 + (n / 10.0) * 2.1, 2)
@@ -280,7 +280,12 @@ def apply_exe_patches(
         raw[foff_edi : foff_edi + 14] = b"\xBF" + struct.pack("<I", 0x0069AC70) + (b"\x90" * 9)
         print("[sky-ram] Patched 0x0069AC59: 70-ton Player Juggernaut Wedge + Sky-Launch on K-9s/Cops/Racers/Traffic!")
 
-    if anti_bust:
+    if anti_bust == "hard":
+        # Hard-to-arrest mode: keep EA's bust timer (0x00444505), mIsBusted trigger (0x004445D7),
+        # and PursuitFormation shared vtable getter (0x00438260) STOCK so police can arrest you
+        # when they pin you down, while VLT pursuitlevels tunes arrest difficulty cleanly.
+        print("[hard-bust] Kept BUSTED & PursuitFormation STOCK in speed.exe (arrestable when pinned).")
+    elif anti_bust:
         # 1. 0x00444505: Force EA's native PreventPlayerBeingBusted zeroing of mBustTimerDelta ([esi+0x120] = 0)
         foff_pb = 0x00444505 - 0x00400000
         if raw[foff_pb : foff_pb + 2] != b"\x74\x06":
@@ -383,16 +388,16 @@ def inspect_top_cars(attr_path: Path) -> None:
         0x4A97EC8F: "pvehicle",
     }
     db = {c: {} for c in classes.values()}
-    parent_map = {c: {} for c in classes.values()}
     hr_ui: dict[int, float] = {}
+    pveh_refs: dict[int, dict[str, list[int]]] = {}
     for pos in range(0x55C48, 0x7D750, 4):
         nid, cls, parent = struct.unpack_from("<3I", data, pos)
-        if cls in classes:
+        if cls in classes and parent != 0xEFFECADD:
             boff = ptr_to_bin.get((pos + 0x1C) - 0x55C00)
             if boff is not None:
                 db[classes[cls]][nid] = boff
-                parent_map[classes[cls]][nid] = parent
                 if cls == 0x4A97EC8F and nid in hash_to_car:
+                    refs: dict[str, list[int]] = {}
                     num_opt = struct.unpack_from("<I", data, pos + 0x0C)[0]
                     num_inl = struct.unpack_from("<I", data, pos + 0x18)[0]
                     opt_base = pos + 0x20 + num_inl * 4
@@ -400,64 +405,71 @@ def inspect_top_cars(attr_path: Path) -> None:
                         ep = opt_base + idx_o * 12
                         if ep + 12 <= len(data):
                             fh, fmk, _ = struct.unpack_from("<3I", data, ep)
-                            if fh == 0xAACBE2E7 and fmk == 0xEFFECADD:
-                                hboff = ptr_to_bin.get((ep + 4) - 0x55C00)
-                                if hboff is not None:
-                                    hr_ui[nid] = struct.unpack_from("<f", data, hboff + 0x08)[0]
+                            if fmk != 0xEFFECADD:
+                                continue
+                            hboff = ptr_to_bin.get((ep + 4) - 0x55C00)
+                            if hboff is None:
+                                continue
+                            if fh == 0xAACBE2E7:
+                                hr_ui[nid] = struct.unpack_from("<f", data, hboff + 0x08)[0]
+                            elif fh in classes:
+                                hdr_cnt, hdr_esz = struct.unpack_from("<2I", data, hboff)
+                                cnt = hdr_cnt & 0xFFFF
+                                if hdr_esz == 12 and 1 <= cnt <= 8:
+                                    rlist = []
+                                    for k in range(cnt):
+                                        _, rn, _ = struct.unpack_from("<3I", data, hboff + 8 + k * 12)
+                                        rlist.append(rn)
+                                    refs[classes[fh]] = rlist
+                    pveh_refs[nid] = refs
 
     def get_f(off: int) -> float:
         return struct.unpack_from("<f", data, off)[0]
-
-    def root_of(cname: str, nid: int) -> int | None:
-        if nid in hash_to_car:
-            return nid
-        cur = nid
-        for _ in range(6):
-            cur = parent_map[cname].get(cur, 0)
-            if cur in hash_to_car:
-                return cur
-        return None
-
-    best_hp: dict[int, float] = {}
-    best_bst: dict[int, float] = {}
-    best_grip: dict[int, tuple[float, float]] = {}
-
-    for nid, boff in db["engine"].items():
-        r = root_of("engine", nid)
-        if not r:
-            continue
-        idle, max_rpm = get_f(boff + 0x5C) or 800.0, get_f(boff + 0x54)
-        hp = max(get_f(boff + 0x08 + i * 4) * (idle + (max_rpm - idle) * i / 8.0) / 5252.0 for i in range(9))
-        best_hp[r] = max(best_hp.get(r, 0.0), hp)
-
-    for nid, boff in db["induction"].items():
-        r = root_of("induction", nid)
-        if r:
-            best_bst[r] = max(best_bst.get(r, 0.0), get_f(boff + 0x00), get_f(boff + 0x18))
-
-    for nid, boff in db["tires"].items():
-        r = root_of("tires", nid)
-        if r:
-            gs = (get_f(boff + 0x18) + get_f(boff + 0x1C)) / 2.0
-            gr = ((get_f(boff + 0x38) + get_f(boff + 0x3C)) / 2.0) * gs
-            if gr > best_grip.get(r, (0.0, 0.0))[0]:
-                best_grip[r] = (gr, get_f(boff + 0x48))
 
     print(f"{'Car':<18} {'Mass(kg)':>8} {'EffHP':>8} {'HP/ton':>8} {'EffGrip':>7} {'HndUI%':>7} {'Steer':>6} {'Aero':>6} {'Drag':>6}")
     print("-" * 79)
     for cname, h in car_entries:
         if h not in db["pvehicle"]:
             continue
+        refs = pveh_refs.get(h, {})
         mass = get_f(db["pvehicle"][h] + 0x38)
-        eff_hp = best_hp.get(h, 0.0) * (1.0 + max(0.0, best_bst.get(h, 0.0)))
-        gr, st = best_grip.get(h, (0.0, 0.0))
+        # Compute real active HP from pvehicle's actual RefSpec engine & induction chains
+        hp_best = 0.0
+        for enid in refs.get("engine", [h]):
+            boff = db["engine"].get(enid)
+            if boff is not None:
+                idle, max_rpm = get_f(boff + 0x5C) or 800.0, get_f(boff + 0x54)
+                hp = max(get_f(boff + 0x08 + i * 4) * (idle + (max_rpm - idle) * i / 8.0) / 5252.0 for i in range(9))
+                hp_best = max(hp_best, hp)
+        bst_best = 0.0
+        for inid in refs.get("induction", []):
+            boff = db["induction"].get(inid)
+            if boff is not None:
+                bst_best = max(bst_best, get_f(boff + 0x00), get_f(boff + 0x18))
+        gr, st = 0.0, 0.0
+        for tnid in refs.get("tires", [h]):
+            boff = db["tires"].get(tnid)
+            if boff is not None:
+                gs = (get_f(boff + 0x18) + get_f(boff + 0x1C)) / 2.0
+                g_cur = ((get_f(boff + 0x38) + get_f(boff + 0x3C)) / 2.0) * gs
+                if g_cur > gr:
+                    gr, st = g_cur, get_f(boff + 0x48)
+        ch_nodes = refs.get("chassis", [h])
+        ch_off = db["chassis"].get(ch_nodes[-1], db["chassis"].get(h))
+        aero = get_f(ch_off + 0x68) if ch_off is not None else 0.0
+        drag = get_f(ch_off + 0x70) if ch_off is not None else 0.0
+        eff_hp = hp_best * (1.0 + max(0.0, bst_best))
         hui = hr_ui.get(h, 0.0)
-        aero = get_f(db["chassis"][h] + 0x68)
-        drag = get_f(db["chassis"][h] + 0x70)
         print(f"{cname:<18} {mass:8.0f} {eff_hp:8.0f} {eff_hp * 1000 / mass:8.0f} {gr:7.2f} {hui:6.0f}% {st:6.2f} {aero:6.2f} {drag:6.2f}")
 
 
-def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], overrides: dict | None = None) -> None:
+def tune_attributes(
+    attr_path: Path,
+    preset_name: str,
+    car_names: list[str],
+    overrides: dict | None = None,
+    anti_bust_vlt: str | bool | None = None,
+) -> None:
     bak_path = attr_path.with_name("attributes.bin.bak")
     if preset_name == "restore":
         if not bak_path.exists():
@@ -471,6 +483,8 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], ove
         print(f"[vlt] Saved clean backup to {bak_path}")
 
     cfg = dict(PRESETS[preset_name])
+    if anti_bust_vlt is not None:
+        cfg["anti_bust_vlt"] = anti_bust_vlt
     if overrides:
         cfg = apply_slider_overrides(cfg, **overrides)
 
@@ -492,8 +506,9 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], ove
         struct.unpack_from("<I", data, 0x767B8 + 4)[0]: "ecar",
     }
 
-    # Include ALL BMW variants (Race 0x4E085FB3, Career 0x39DAE0F8, Speedtest 0x7FB883AF, 0xF9DC5F64, Street 0xCD88083F)
-    roots = {vlt_hash(c.strip().lower()) for c in car_names if c.strip()}
+    # Include ALL playable racer cars when "--cars all" is passed, or specific VLT car IDs
+    tune_all_racers = any(c.strip().lower() == "all" for c in car_names)
+    roots = set() if tune_all_racers else {vlt_hash(c.strip().lower()) for c in car_names if c.strip()}
     if vlt_hash("bmwm3gtre46") in roots:
         roots.update({0x39DAE0F8, 0x7FB883AF, 0xF9DC5F64})
     if vlt_hash("mustanggt") in roots:
@@ -526,6 +541,21 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], ove
             if boff is not None:
                 all_collections.append((cls, nid, parent, boff, pos))
 
+    # Build lookup of all pvehicle IDs and existing induction nodes so we can safely follow RefSpec upgrade chains
+    all_pveh_ids = {nid for cls, nid, _, _, _ in all_collections if cls == 0x4A97EC8F}
+    existing_induction = {nid for cls, nid, _, _, _ in all_collections if cls == 0xC92A0142}
+
+    if tune_all_racers:
+        # Select all playable racer pvehicles descending from racers (0xA6ABC921), excluding cops/traffic
+        racer_pvehs = {0xA6ABC921}
+        for _ in range(5):
+            for cls, nid, parent, _, _ in all_collections:
+                if cls == 0x4A97EC8F and parent in racer_pvehs and nid not in cop_exclude:
+                    racer_pvehs.add(nid)
+        racer_pvehs.discard(0xA6ABC921)
+        for cls in classes:
+            nodes_by_cls[cls].update(racer_pvehs)
+
     for _ in range(5):
         for cls, nid, parent, _, _ in all_collections:
             if parent in nodes_by_cls[cls] and nid not in cop_exclude:
@@ -536,6 +566,65 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], ove
                 traffic_by_cls[cls].add(nid)
             if cls == 0x22515733 and parent in ai_racer_nodes:
                 ai_racer_nodes.add(nid)
+
+    # Walk pvehicle RefSpec arrays on every tuned car to:
+    # 1) Include all upgrade-level child nodes (Stage 1..3 / Junkman, even when parent != car_root)
+    # 2) Activate level-0 induction (turbo) on Race/Career BMWs & Mustang GT (replacing 0xEEC2271A default 0-boost)
+    # 3) Track truly naturally-aspirated tuned engines (e.g. bmwm3gtr_street) for exact turbo-equivalent na_comp
+    na_engine_nodes: set[int] = set()
+    refspec_classes = {0xAFA210F0, 0xC92A0142, 0xF1F5FBC7, 0x07A7A3E5, 0xBD38D1CA, struct.unpack_from("<I", data, 0x68670 + 4)[0]}
+    for cls, nid, _, _, vlt_pos in all_collections:
+        if cls != 0x4A97EC8F or nid not in nodes_by_cls[0x4A97EC8F]:
+            continue
+        num_opt = struct.unpack_from("<I", data, vlt_pos + 0x0C)[0]
+        num_inl = struct.unpack_from("<I", data, vlt_pos + 0x18)[0]
+        opt_base = vlt_pos + 0x20 + num_inl * 4
+        car_engines: list[int] = []
+        car_has_turbo = False
+        for idx_o in range(num_opt):
+            ep = opt_base + idx_o * 12
+            if ep + 12 > len(data):
+                continue
+            fh, fmk, _ = struct.unpack_from("<3I", data, ep)
+            if fmk != 0xEFFECADD or fh not in refspec_classes:
+                continue
+            pboff = ptr_to_bin.get((ep + 4) - 0x55C00)
+            if pboff is None:
+                continue
+            hdr_cnt, hdr_esz = struct.unpack_from("<2I", data, pboff)
+            cnt = hdr_cnt & 0xFFFF
+            if hdr_esz != 12 or not (1 <= cnt <= 8):
+                continue
+            refs = [struct.unpack_from("<3I", data, pboff + 8 + k * 12) for k in range(cnt)]
+            if fh == 0xC92A0142:
+                # Find a dedicated induction node for this car (either in RefSpec[1..] or matching nid / career BMW)
+                best_ind = next((rn for _, rn, _ in refs if rn != 0xEEC2271A and rn not in cop_exclude), None)
+                if best_ind is None and nid in existing_induction:
+                    best_ind = nid
+                elif best_ind is None and nid == 0xF9DC5F64 and 0x39DAE0F8 in existing_induction:
+                    best_ind = 0x39DAE0F8
+                if best_ind is not None and (best_ind not in all_pveh_ids or best_ind in nodes_by_cls[0x4A97EC8F]):
+                    # Activate turbo at level 0 (replaces 0xEEC2271A zero-boost default)
+                    if refs[0][1] == 0xEEC2271A:
+                        struct.pack_into("<I", data, pboff + 8 + 4, best_ind)
+                    nodes_by_cls[0xC92A0142].add(best_ind)
+                    for _, rn, _ in refs:
+                        if rn != 0xEEC2271A and rn not in cop_exclude and (rn not in all_pveh_ids or rn in nodes_by_cls[0x4A97EC8F]):
+                            nodes_by_cls[0xC92A0142].add(rn)
+                    car_has_turbo = True
+            else:
+                for rc, rn, _ in refs:
+                    if rn in (0x0, 0xEEC2271A) or rn in cop_exclude:
+                        continue
+                    # Don't leak into an unrelated car's root (e.g. speedtest 0x7FB883AF -> imprezawrx)
+                    if rn in all_pveh_ids and rn not in nodes_by_cls[0x4A97EC8F]:
+                        continue
+                    if rc in nodes_by_cls:
+                        nodes_by_cls[rc].add(rn)
+                    if rc == 0xF1F5FBC7:
+                        car_engines.append(rn)
+        if not car_has_turbo:
+            na_engine_nodes.update(car_engines or [nid])
 
     def set_f(off: int, val: float) -> None:
         struct.pack_into("<f", data, off, float(val))
@@ -586,7 +675,8 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], ove
 
         # 2. Pursuit Anti-Bust & Anti-Box-In VLT tuning across all 21 Heat/Pursuit nodes
         if cname == "pursuitlevels":
-            if cfg.get("anti_bust_vlt"):
+            ab_mode = cfg.get("anti_bust_vlt")
+            if ab_mode:
                 num_opt = struct.unpack_from("<I", data, vlt_pos + 0x0C)[0]
                 num_inl = struct.unpack_from("<I", data, vlt_pos + 0x18)[0]
                 opt_base = vlt_pos + 0x20 + num_inl * 4
@@ -596,14 +686,26 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], ove
                         fh, _, fflg = struct.unpack_from("<3I", data, ep)
                         if fflg == 0xEFFECADD:
                             continue
-                        if fh == 0x769E8D9E:      # BustSpeed (mph): 25 -> 0.5 mph
-                            set_f(ep + 4, 0.5)
-                        elif fh == 0xDB66950C:    # CollapseSpeed (mph): 90 -> 2.0 mph
-                            set_f(ep + 4, 2.0)
-                        elif fh == 0x67A15750:    # BoxinTightness: 1.0 -> 0.10
-                            set_f(ep + 4, 0.10)
-                        elif fh == 0x858B1097:    # BoxinDuration: 8.0 -> 0.25s
-                            set_f(ep + 4, 0.25)
+                        if ab_mode == "hard":
+                            # Note: speed.exe multiplies BustSpeed & CollapseSpeed by 1/3.6 (units are km/h!)
+                            stock_val = get_f(ep + 4)
+                            if fh == 0x769E8D9E:      # BustSpeed (km/h): scale down ~55%, clamped [4, 12] km/h
+                                set_f(ep + 4, max(4.0, min(12.0, round(stock_val * 0.55, 2))))
+                            elif fh == 0xDB66950C:    # CollapseSpeed (km/h): scale down ~65%, clamped [15, 65] km/h
+                                set_f(ep + 4, max(15.0, min(65.0, round(stock_val * 0.65, 2))))
+                            elif fh == 0x67A15750:    # BoxinTightness: slightly looser so you can fight out
+                                set_f(ep + 4, max(0.40, round(stock_val * 0.75, 2)))
+                            elif fh == 0x858B1097:    # BoxinDuration (s): keep >= 4.5s so cops can complete a bust if they pin you
+                                set_f(ep + 4, max(4.50, round(stock_val * 0.80, 2)))
+                        else:
+                            if fh == 0x769E8D9E:      # BustSpeed (km/h): 25 -> 0.5 km/h
+                                set_f(ep + 4, 0.5)
+                            elif fh == 0xDB66950C:    # CollapseSpeed (km/h): 90 -> 2.0 km/h
+                                set_f(ep + 4, 2.0)
+                            elif fh == 0x67A15750:    # BoxinTightness: 1.0 -> 0.10
+                                set_f(ep + 4, 0.10)
+                            elif fh == 0x858B1097:    # BoxinDuration: 8.0 -> 0.25s
+                                set_f(ep + 4, 0.25)
             continue
 
         # 3. Cap AI opponent & pursuit MAXIMUM_AI_SPEED (+0x08)
@@ -684,14 +786,15 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], ove
             set_f(bin_off + 0x18, cfg["high_boost"])
 
         elif cname == "engine":
-            na_comp = 1.65 if nid in (0xCD88083F, 0x9B93FD4D) else 1.0
+            # Compensate naturally-aspirated engines (no induction turbo) to match boosted twin-turbo HP exactly
+            na_comp = (1.0 + max(cfg["low_boost"], cfg["high_boost"])) if nid in na_engine_nodes else 1.0
             for i, tval in enumerate(torque_curve):
                 set_f(bin_off + 0x08 + i * 4, tval * na_comp)
             set_f(bin_off + 0x54, cfg["max_rpm"])
             set_f(bin_off + 0x58, cfg["red_line"])
 
         elif cname == "transmission":
-            ratios = [1.25, 0.0, 3.55, 2.28, 1.58, 1.20, 0.96, 0.76]
+            ratios = [1.25, 0.0, 3.85, 2.55, 1.82, 1.38, 1.08, 0.85]
             for idx_r, rval in enumerate(ratios):
                 set_f(bin_off + 0x08 + idx_r * 4, rval)
             set_f(bin_off + 0x70, cfg["torque_split"])
@@ -721,6 +824,9 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], ove
             set_f(bin_off + 0x10, 1050.0 * b_scale)
 
         elif cname == "ecar":
+            # Only apply BMW M3 GTR / Mustang GT wheel-arch stance & ride height to those specific chassis
+            if nid not in (0x4E085FB3, 0x39DAE0F8, 0xCD88083F, 0x9B93FD4D, 0x8DE6D545, 0x28E675AE):
+                continue
             wf, wr = 0.935, 0.945
             rh = -3.75 if nid == 0x4E085FB3 else -3.25
             set_f(bin_off + 0x14, wf)
@@ -735,12 +841,12 @@ def tune_attributes(attr_path: Path, preset_name: str, car_names: list[str], ove
             set_f(bin_off + 0xF8, 0.32)
             set_f(bin_off + 0xFC, rh)
 
-    # Boost ALL NOS packages (Levels 1, 2, 3, and Race/Bonus NOS: 0x81B0, 0x81F0, 0x8210, 0x8230)
+    # Boost ALL NOS packages without ever shrinking larger stock tanks
     for nos_off in (0x81B0, 0x81F0, 0x8210, 0x8230):
-        set_f(nos_off + 0x00, 0.15)
+        set_f(nos_off + 0x00, 0.10)
         set_f(nos_off + 0x04, cfg["nos_boost"])
         set_f(nos_off + 0x0C, 5.0)
-        set_f(nos_off + 0x10, cfg["nos_cap"])
+        set_f(nos_off + 0x10, max(get_f(nos_off + 0x10), cfg["nos_cap"]))
         set_f(nos_off + 0x14, 3.5)
 
     assert len(data) == orig_len
@@ -772,7 +878,7 @@ def interactive_menu(game_dir: Path) -> None:
         nitro = ask("Nitrous Power   (1 - 12)", 10)
         grip  = ask("Cornering Grip  (1 - 12)", 10)
         steer = ask("Sharp Turn-In   (1 - 12)", 10)
-        aicap = ask("AI Max Speed km/h (120-400)", 160)
+        aicap = ask("AI Max Speed km/h (120-400)", 210)
     except (KeyboardInterrupt, EOFError):
         print("\n[goats-tuner] Cancelled — no files were changed.")
         return
@@ -780,10 +886,10 @@ def interactive_menu(game_dir: Path) -> None:
     tune_attributes(
         attr_path,
         "goats",
-        ["bmwm3gtre46", "bmwm3gtr", "mustanggt"],
+        ["all"],
         overrides={"speed": speed, "accel": accel, "nitro": nitro, "grip": grip, "steer": steer, "ai_cap": aicap},
     )
-    apply_exe_patches(exe_path, runflat=True, anti_bust=True, sky_ram=True, restore=False)
+    apply_exe_patches(exe_path, runflat=True, anti_bust="hard", sky_ram=True, bust_seconds=18.0, restore=False)
     apply_challenge_series_bmw(gp_path, restore=False)
     print("")
     inspect_top_cars(attr_path)
@@ -796,17 +902,19 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="GOATS Tuner — NFSMW 2005 Linux VLT Performance Dashboard")
     parser.add_argument("--game-dir", type=Path, default=Path.home() / "Games/NFS Most Wanted")
     parser.add_argument("--preset", choices=["mild", "extreme", "godmode", "goats", "restore"], default="goats")
-    parser.add_argument("--cars", default="bmwm3gtre46,bmwm3gtr,mustanggt", help="Comma-separated VLT car IDs")
+    parser.add_argument("--cars", default="all", help="Comma-separated VLT car IDs, or 'all' for all playable cars")
     parser.add_argument("--speed", type=float, help="Top Speed slider (1-12)")
     parser.add_argument("--accel", type=float, help="Acceleration slider (1-12)")
     parser.add_argument("--nitro", type=float, help="Nitrous boost slider (1-12)")
     parser.add_argument("--grip", type=float, help="Cornering grip slider (1-12)")
     parser.add_argument("--steer", type=float, help="Sharp cornering turn-in slider (1-12)")
     parser.add_argument("--ai-cap", type=float, help="Cap AI opponent top speed in km/h (e.g. 160)")
-    parser.add_argument("--runflat", action="store_true", help="Apply spike-strip run-flat immunity patch to speed.exe")
-    parser.add_argument("--anti-bust", action="store_true", help="Enable 100% unbustable police immunity in speed.exe")
+    parser.add_argument("--runflat", action="store_true", help="Apply spike-strip run-flat immunity patch to speed.exe (enabled by default)")
+    parser.add_argument("--no-runflat", action="store_true", help="Disable spike-strip run-flat immunity patch in speed.exe")
+    parser.add_argument("--anti-bust", action="store_true", help="Enable 100% unbustable police immunity in speed.exe + VLT")
+    parser.add_argument("--hard-bust", action="store_true", help="Hard to arrest, but still possible to be busted (default)")
     parser.add_argument("--no-sky-ram", action="store_true", help="Disable 70-ton player sky-launch collision wedge in speed.exe")
-    parser.add_argument("--bust-seconds", type=float, default=120.0, help="Formation timeout seconds (default: 120)")
+    parser.add_argument("--bust-seconds", type=float, default=120.0, help="Formation timeout seconds for --anti-bust (default: 120)")
     parser.add_argument("--challenge-bmw", action="store_true", help="Override all Challenge Series events to spawn BMW M3 GTR")
     parser.add_argument("--inspect", action="store_true", help="Print live car performance rankings and exit")
     args = parser.parse_args()
@@ -825,6 +933,7 @@ def main() -> None:
         return
 
     is_restore = args.preset == "restore"
+    bust_mode: str | bool = False if is_restore else (True if args.anti_bust else "hard")
     overrides = {
         "speed": args.speed,
         "accel": args.accel,
@@ -833,12 +942,18 @@ def main() -> None:
         "steer": args.steer,
         "ai_cap": args.ai_cap,
     }
-    tune_attributes(attr_path, args.preset, args.cars.split(","), overrides=overrides)
+    tune_attributes(
+        attr_path,
+        args.preset,
+        args.cars.split(","),
+        overrides=overrides,
+        anti_bust_vlt=bust_mode if not is_restore else None,
+    )
     if exe_path.exists():
         apply_exe_patches(
             exe_path,
-            runflat=True if not is_restore else False,
-            anti_bust=True if not is_restore else False,
+            runflat=(not args.no_runflat) and (not is_restore),
+            anti_bust=bust_mode,
             sky_ram=(not args.no_sky_ram) and (not is_restore),
             bust_seconds=args.bust_seconds,
             restore=is_restore,

@@ -128,9 +128,9 @@ if [[ -f "$REPO_DIR/saves/GOATS/GOATS" ]]; then
     echo "==> Installed GOATS 100% Completed Career Safehouse save profile."
 fi
 
-# 9. Apply VLT GOATS physics + maxed handling + impact/wall stability + anti-bust + run-flat + Challenge Series BMW
-echo "==> Applying VLT GOATS Physics, Wall-Glide, Sharp-Corner Yaw, Anti-Bust & Run-Flat Patches..."
-python3 "$REPO_DIR/mods/vlt_godmode.py" --game-dir "$GAME_DIR" --preset goats --runflat --anti-bust --challenge-bmw
+# 9. Apply VLT GOATS physics to all playable cars + maxed handling + impact/wall stability + hard-bust + run-flat + Challenge Series BMW
+echo "==> Applying VLT GOATS Physics (All Cars), Wall-Glide, Sharp-Corner Yaw, Hard-Bust & Run-Flat Patches..."
+python3 "$REPO_DIR/mods/vlt_godmode.py" --game-dir "$GAME_DIR" --preset goats --cars all --runflat --hard-bust --challenge-bmw
 
 mkdir -p "$HOME/.local/bin"
 chmod +x "$REPO_DIR/mods/vlt_godmode.py"
@@ -143,7 +143,10 @@ if [[ -f "$REPO_DIR/assets/nfs-most-wanted.png" ]]; then
 fi
 
 mkdir -p "$HOME/.local/share/applications" "$HOME/Desktop"
-cat > "$HOME/.local/share/applications/nfs-most-wanted.desktop" << EOF
+if grep -q "lutris:rungameid/" "$HOME/.local/share/applications/nfs-most-wanted.desktop" 2>/dev/null; then
+    echo "==> Preserving existing Lutris .desktop launcher."
+else
+    cat > "$HOME/.local/share/applications/nfs-most-wanted.desktop" << EOF
 [Desktop Entry]
 Type=Application
 Name=Need for Speed: Most Wanted
@@ -156,10 +159,10 @@ Categories=Game;
 StartupNotify=true
 StartupWMClass=speed.exe
 EOF
-
-cp -f "$HOME/.local/share/applications/nfs-most-wanted.desktop" "$HOME/Desktop/nfs-most-wanted.desktop"
-chmod +x "$HOME/.local/share/applications/nfs-most-wanted.desktop" "$HOME/Desktop/nfs-most-wanted.desktop"
-gio set "$HOME/Desktop/nfs-most-wanted.desktop" metadata::trusted true 2>/dev/null || true
-update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
+    cp -f "$HOME/.local/share/applications/nfs-most-wanted.desktop" "$HOME/Desktop/nfs-most-wanted.desktop"
+    chmod +x "$HOME/.local/share/applications/nfs-most-wanted.desktop" "$HOME/Desktop/nfs-most-wanted.desktop"
+    gio set "$HOME/Desktop/nfs-most-wanted.desktop" metadata::trusted true 2>/dev/null || true
+    update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
+fi
 
 echo "==> Done! Launch Need for Speed: Most Wanted from your Desktop or App Menu."

@@ -46,9 +46,9 @@
 3. **All 70 Challenge Series Events in Your BMW M3 GTR (`--challenge-bmw`)**
    - Re-points `CS_CAR_*` `PtrN` string references in `GLOBAL/gameplay.bin` to `e3_demo_bmw` so every Challenge Series event (#1–#70) puts you behind the wheel of your God-Mode BMW M3 GTR instead of forced slow loaner cars.
 
-4. **100% Kevlar Run-Flat Immunity (`--runflat`) & Unbustable Police Shield (`--anti-bust`)**
-   - **Run-Flat Tires**: Surgical 1-byte patch at `0x006A9EC8` (`0x74` `je` → `0xEB` `jmp`) in `speed.exe` v1.3 so police spike strips never blow your tires.
-   - **100% Unbustable Shield**: Activates EA's native `PreventPlayerBeingBusted` zeroing (`0x00444505`) and bypasses `AIPursuit`'s `mIsBusted` trigger (`0x004445D7`) in `speed.exe` alongside anti-box-in VLT `pursuitlevels` tuning — even if K-9 SUVs surround you at Heat `x5`, you can **never** be `BUSTED`, while Pursuits, Bounty, Milestones, and `EVADE` / `COOLDOWN` work normally.
+4. **100% Kevlar Run-Flat Immunity (`--runflat`) & Hard-to-Arrest / Optional Unbustable Mode (`--hard-bust` / `--anti-bust`)**
+   - **Run-Flat Tires**: Surgical 1-byte patch at `0x006A9EC8` (`0x74` `je` → `0xEB` `jmp`) in `speed.exe` v1.3 so police spike strips never blow your tires (pass `--no-runflat` to disable).
+   - **Hard-to-Arrest (Default `--hard-bust`)**: Keeps `speed.exe` bust timer & `PursuitFormation` stock while scaling VLT `pursuitlevels` `BustSpeed` (`4–12 km/h`) and `CollapseSpeed` (`15–65 km/h`) so you can fight out of tight chases yet still get `BUSTED` if cops truly pin you down. Pass `--anti-bust` for 100% unbustable immunity (`0x00444505` & `0x004445D7`).
 
 5. **Checksum-Verified `GOATS` 100% Safehouse Save Profile**
    - Pre-installed `GOATS` save (`saves/GOATS/GOATS`) with `$99,999,999` cash, completed Blacklist Career, and a stacked Safehouse garage ready for Free Roam, Pursuits, and Career races alongside your personal profile.
@@ -75,9 +75,9 @@ Because the BMW M3 GTR is a Race/Bonus car that hides standard Career shop upgra
 # Launch the interactive slider menu (Top Speed, Accel, Nitro, Tire Grip, Steering, AI Speed Cap)
 goats-tuner
 
-# Apply the maxed-out GOATS preset + Run-Flat tires + 120s Anti-Bust + All-BMW Challenge Series
+# Apply the maxed-out GOATS preset to all playable cars + Run-Flat tires + Hard-to-Arrest (default) + All-BMW Challenge Series
 python3 mods/vlt_godmode.py --game-dir "$HOME/Games/NFS Most Wanted" \
-  --preset goats --runflat --anti-bust --challenge-bmw
+  --preset goats --cars all --runflat --hard-bust --challenge-bmw
 
 # Custom slider tune from CLI (e.g. 12/10 Speed & Grip, 8/10 Steering, 175 km/h AI cap)
 goats-tuner --speed 12 --accel 11 --nitro 12 --grip 11 --steer 8 --ai-cap 175
