@@ -52,17 +52,24 @@ cp -f "$TMP_DL/ff/Xidi.32.dll" "$GAME_DIR/Xidi.32.dll"
 cp -f "$TMP_DL/ff/Xidi.ini" "$GAME_DIR/Xidi.ini"
 cp -f "$TMP_DL/ff/scripts/NFSMostWanted.FusionFix.asi" "$GAME_DIR/scripts/"
 
-# 3. Download & install NFSMW Extra Options (v10.0.1.1337)
+# 3. Download & install NFSMW Extra Options (v10.0.1.1337) & NFSMW Unlimiter (v4.0.1.1337)
 echo "==> Downloading NFSMW Extra Options..."
 curl -fSL -o "$TMP_DL/exopts.zip" \
     "https://github.com/ExOptsTeam/NFSMWExOpts/releases/download/v10.0.1.1337/NFSMW.ExOpts.v10.0.1.1337.zip"
 unzip -qo "$TMP_DL/exopts.zip" -d "$TMP_DL/exopts"
 cp -f "$TMP_DL/exopts/scripts/NFSMWExtraOptions.asi" "$GAME_DIR/scripts/"
 
-# 4. Copy pre-tuned mod configs (FusionFix + ExtraOptions)
-echo "==> Installing pre-tuned FusionFix and ExtraOptions configs..."
+echo "==> Downloading NFSMW Unlimiter (Expanded Memory Pools, Junkman Backroom, Fixes)..."
+curl -fSL -o "$TMP_DL/unlimiter.zip" \
+    "https://github.com/nlgxzef/NFSMWUnlimiter/releases/download/v4.0.1.1337/NFSMW.Unlimiter.v4.0.1.1337.zip"
+unzip -qo "$TMP_DL/unlimiter.zip" "Binary/scripts/*" -d "$TMP_DL/ul"
+cp -rf "$TMP_DL/ul/Binary/scripts/"* "$GAME_DIR/scripts/"
+
+# 4. Copy pre-tuned mod configs (FusionFix + ExtraOptions + Unlimiter)
+echo "==> Installing pre-tuned FusionFix (Xbox 360 Gamma + Soft Shadows), ExtraOptions (Time-of-Day) & Unlimiter configs..."
 cp -f "$REPO_DIR/configs/NFSMWExtraOptionsSettings.ini" "$GAME_DIR/scripts/"
 cp -f "$REPO_DIR/configs/NFSMostWanted.FusionFix.cfg" "$GAME_DIR/scripts/"
+cp -f "$REPO_DIR/configs/NFSMWUnlimiterSettings.ini" "$GAME_DIR/scripts/"
 
 # 6. Skip story/tutorial cutscenes cleanly by removing .vp6 files from MOVIES/
 if compgen -G "$GAME_DIR/MOVIES/*.vp6" >/dev/null; then
@@ -133,36 +140,50 @@ echo "==> Applying VLT GOATS Physics (All Cars), Wall-Glide, Sharp-Corner Yaw, H
 python3 "$REPO_DIR/mods/vlt_godmode.py" --game-dir "$GAME_DIR" --preset goats --cars all --runflat --hard-bust --challenge-bmw
 
 mkdir -p "$HOME/.local/bin"
-chmod +x "$REPO_DIR/mods/vlt_godmode.py"
+chmod +x "$REPO_DIR/mods/vlt_godmode.py" "$REPO_DIR/scripts/launch_nfsmw.sh"
 ln -sf "$REPO_DIR/mods/vlt_godmode.py" "$HOME/.local/bin/goats-tuner"
+ln -sf "$REPO_DIR/scripts/launch_nfsmw.sh" "$HOME/.local/bin/nfsmw-launch"
 
-# 10. Install icon & Desktop/App Menu shortcuts (with StartupWMClass=speed.exe)
+# 10. Install icon & Desktop/App Menu shortcuts with auto save-backup + right-click Mode Switcher
 if [[ -f "$REPO_DIR/assets/nfs-most-wanted.png" ]]; then
     mkdir -p "$HOME/.local/share/icons/hicolor/256x256/apps"
     cp -f "$REPO_DIR/assets/nfs-most-wanted.png" "$HOME/.local/share/icons/hicolor/256x256/apps/nfs-most-wanted.png"
 fi
 
 mkdir -p "$HOME/.local/share/applications" "$HOME/Desktop"
-if grep -q "lutris:rungameid/" "$HOME/.local/share/applications/nfs-most-wanted.desktop" 2>/dev/null; then
-    echo "==> Preserving existing Lutris .desktop launcher."
-else
-    cat > "$HOME/.local/share/applications/nfs-most-wanted.desktop" << EOF
+cat > "$HOME/.local/share/applications/nfs-most-wanted.desktop" << EOF
 [Desktop Entry]
 Type=Application
 Name=Need for Speed: Most Wanted
-Comment=Need for Speed: Most Wanted (2005)
-Exec=env WINEPREFIX="$GAME_DIR" WINEDLLOVERRIDES="dinput8=n,b;d3d9=n;d3dx9_43=n" gamemoderun wine "$GAME_DIR/speed.exe"
+Comment=Need for Speed: Most Wanted (2005) — Auto Save Backup + Mode Switcher
+Exec=$HOME/.local/bin/nfsmw-launch current
 Path=$GAME_DIR
 Icon=$HOME/.local/share/icons/hicolor/256x256/apps/nfs-most-wanted.png
 Terminal=false
 Categories=Game;
 StartupNotify=true
 StartupWMClass=speed.exe
+Actions=Tiered;Goats;Balanced;Stock;
+
+[Desktop Action Tiered]
+Name=Play — Tiered Modern Career (Class-Scaled)
+Exec=$HOME/.local/bin/nfsmw-launch tiered
+
+[Desktop Action Goats]
+Name=Play — GOATS Max (All Cars Maxed)
+Exec=$HOME/.local/bin/nfsmw-launch goats
+
+[Desktop Action Balanced]
+Name=Play — Balanced Pro Arcade
+Exec=$HOME/.local/bin/nfsmw-launch balanced
+
+[Desktop Action Stock]
+Name=Play — 100% Stock (Restore)
+Exec=$HOME/.local/bin/nfsmw-launch stock
 EOF
-    cp -f "$HOME/.local/share/applications/nfs-most-wanted.desktop" "$HOME/Desktop/nfs-most-wanted.desktop"
-    chmod +x "$HOME/.local/share/applications/nfs-most-wanted.desktop" "$HOME/Desktop/nfs-most-wanted.desktop"
-    gio set "$HOME/Desktop/nfs-most-wanted.desktop" metadata::trusted true 2>/dev/null || true
-    update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
-fi
+cp -f "$HOME/.local/share/applications/nfs-most-wanted.desktop" "$HOME/Desktop/nfs-most-wanted.desktop"
+chmod +x "$HOME/.local/share/applications/nfs-most-wanted.desktop" "$HOME/Desktop/nfs-most-wanted.desktop"
+gio set "$HOME/Desktop/nfs-most-wanted.desktop" metadata::trusted true 2>/dev/null || true
+update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
 
 echo "==> Done! Launch Need for Speed: Most Wanted from your Desktop or App Menu."

@@ -159,8 +159,87 @@ PRESETS = {
         "anti_bust_vlt": "hard",
         "ai_racer_speed_cap": 210.0,
     },
+    "balanced": {
+        "mass": 1420.0,
+        "peak_torque": 980.0,
+        "max_rpm": 9800.0,
+        "red_line": 8900.0,
+        "low_boost": 0.40,
+        "high_boost": 0.48,
+        "psi": 24.0,
+        "spool": 0.02,
+        "torque_split": 0.44,
+        "shift_speed": 0.048,
+        "final_gear": 2.95,
+        "grip_scale": (1.18, 1.24),
+        "static_grip": (3.40, 3.75),
+        "dynamic_grip": (3.15, 3.50),
+        "yaw_control": (0.45, 0.72, 0.95, 1.12),
+        "yaw_speed": 0.45,
+        "steering": 1.02,
+        "aero": 0.65,
+        "roll_center": 7.8,
+        "drag": 0.16,
+        "tensor_scale": (2.00, 2.20, 1.02),
+        "handling_rating": 95.0,
+        "nos_boost": 2.10,
+        "nos_cap": 20.0,
+        "easy_flip_cops": True,
+        "light_traffic": True,
+        "unshakeable_impacts": True,
+        "anti_bust_vlt": "hard",
+        "ai_racer_speed_cap": 265.0,
+        "tiered": True,
+    },
+    "tiered": {
+        "mass": 1450.0,
+        "peak_torque": 2200.0,
+        "max_rpm": 10600.0,
+        "red_line": 9600.0,
+        "low_boost": 0.78,
+        "high_boost": 0.88,
+        "psi": 40.0,
+        "spool": 0.005,
+        "torque_split": 0.46,
+        "shift_speed": 0.032,
+        "final_gear": 2.75,
+        "grip_scale": (1.30, 1.36),
+        "static_grip": (4.65, 5.05),
+        "dynamic_grip": (4.35, 4.75),
+        "yaw_control": (0.55, 0.85, 1.15, 1.35),
+        "yaw_speed": 0.52,
+        "steering": 1.08,
+        "aero": 0.95,
+        "roll_center": 7.2,
+        "drag": 0.08,
+        "tensor_scale": (2.20, 2.40, 1.06),
+        "handling_rating": 100.0,
+        "nos_boost": 3.80,
+        "nos_cap": 40.0,
+        "easy_flip_cops": True,
+        "light_traffic": True,
+        "unshakeable_impacts": True,
+        "anti_bust_vlt": "hard",
+        "ai_racer_speed_cap": 210.0,
+        "tiered": True,
+    },
 }
 PRESETS["extreme"] = dict(PRESETS["goats"])
+
+# Class tiers for "--preset tiered" / "--preset balanced" progression (torque, boost, grip, drag, handling_ui scales)
+CAR_TIERS: dict[str, set[int]] = {
+    "street": {vlt_hash(c) for c in ("punto", "cobaltss", "clio", "gti", "is300", "a3", "a4", "tt", "eclipsegt", "rx8", "cts")},
+    "sport": {vlt_hash(c) for c in ("supra", "rx7", "lancerevo8", "imprezawrx", "mustanggt", "gto", "monaro", "camaro", "caymans", "clk500", "sl500", "db9", "elise")} | {0x28E675AE},
+    "exotic": {vlt_hash(c) for c in ("carreragt", "gallardo", "murcielago", "slr", "sl65", "911turbo", "911gt2", "fordgt", "viper", "corvette", "corvettec6r")} | {0x9B3EF46F},
+    "apex": {0x4E085FB3, 0x39DAE0F8, 0xCD88083F, 0xF9DC5F64, 0x7FB883AF},
+}
+TIER_FACTORS: dict[str, tuple[float, float, float, float, float]] = {
+    # (torque_scale, boost_scale, grip_scale, drag_add, handling_ui_delta)
+    "street": (0.48, 0.62, 0.78, 0.07, -10.0),
+    "sport":  (0.68, 0.78, 0.88, 0.04, -5.0),
+    "exotic": (0.86, 0.90, 0.95, 0.02, -2.0),
+    "apex":   (1.00, 1.00, 1.00, 0.00, 0.0),
+}
 
 
 def build_ptr_map(data: bytes | bytearray) -> dict[int, int]:
@@ -571,11 +650,28 @@ def tune_attributes(
     # 1) Include all upgrade-level child nodes (Stage 1..3 / Junkman, even when parent != car_root)
     # 2) Activate level-0 induction (turbo) on Race/Career BMWs & Mustang GT (replacing 0xEEC2271A default 0-boost)
     # 3) Track truly naturally-aspirated tuned engines (e.g. bmwm3gtr_street) for exact turbo-equivalent na_comp
+    # 4) Map every owned component node to its car's class tier (for --preset tiered / balanced)
     na_engine_nodes: set[int] = set()
+    node_tier: dict[tuple[int, int], str] = {}
+    tier_rank = {"street": 0, "sport": 1, "exotic": 2, "apex": 3}
+
+    def car_tier_of(pveh_id: int) -> str:
+        for tname, idset in CAR_TIERS.items():
+            if pveh_id in idset:
+                return tname
+        return "sport"
+
+    def set_node_tier(c_id: int, n_id: int, tname: str) -> None:
+        prev = node_tier.get((c_id, n_id))
+        if prev is None or tier_rank[tname] > tier_rank[prev]:
+            node_tier[(c_id, n_id)] = tname
+
     refspec_classes = {0xAFA210F0, 0xC92A0142, 0xF1F5FBC7, 0x07A7A3E5, 0xBD38D1CA, struct.unpack_from("<I", data, 0x68670 + 4)[0]}
     for cls, nid, _, _, vlt_pos in all_collections:
         if cls != 0x4A97EC8F or nid not in nodes_by_cls[0x4A97EC8F]:
             continue
+        tname = car_tier_of(nid)
+        set_node_tier(0x4A97EC8F, nid, tname)
         num_opt = struct.unpack_from("<I", data, vlt_pos + 0x0C)[0]
         num_inl = struct.unpack_from("<I", data, vlt_pos + 0x18)[0]
         opt_base = vlt_pos + 0x20 + num_inl * 4
@@ -608,9 +704,11 @@ def tune_attributes(
                     if refs[0][1] == 0xEEC2271A:
                         struct.pack_into("<I", data, pboff + 8 + 4, best_ind)
                     nodes_by_cls[0xC92A0142].add(best_ind)
+                    set_node_tier(0xC92A0142, best_ind, tname)
                     for _, rn, _ in refs:
                         if rn != 0xEEC2271A and rn not in cop_exclude and (rn not in all_pveh_ids or rn in nodes_by_cls[0x4A97EC8F]):
                             nodes_by_cls[0xC92A0142].add(rn)
+                            set_node_tier(0xC92A0142, rn, tname)
                     car_has_turbo = True
             else:
                 for rc, rn, _ in refs:
@@ -621,6 +719,7 @@ def tune_attributes(
                         continue
                     if rc in nodes_by_cls:
                         nodes_by_cls[rc].add(rn)
+                        set_node_tier(rc, rn, tname)
                     if rc == 0xF1F5FBC7:
                         car_engines.append(rn)
         if not car_has_turbo:
@@ -744,6 +843,12 @@ def tune_attributes(
         if nid not in nodes_by_cls[cls_id]:
             continue
 
+        # Apply class-tier scaling when preset uses tiered progression (Street -> Sport -> Exotic -> Apex)
+        if cfg.get("tiered"):
+            tq_s, bs_s, gr_s, dr_add, hr_d = TIER_FACTORS[node_tier.get((cls_id, nid), car_tier_of(nid))]
+        else:
+            tq_s, bs_s, gr_s, dr_add, hr_d = (1.0, 1.0, 1.0, 0.0, 0.0)
+
         if cname == "pvehicle":
             old_mass = get_f(bin_off + 0x38)
             if 700.0 <= old_mass <= 12000.0:
@@ -756,7 +861,7 @@ def tune_attributes(
             num_opt = struct.unpack_from("<I", data, vlt_pos + 0x0C)[0]
             num_inl = struct.unpack_from("<I", data, vlt_pos + 0x18)[0]
             opt_base = vlt_pos + 0x20 + num_inl * 4
-            hr_val = cfg.get("handling_rating", 100.0)
+            hr_val = max(70.0, min(100.0, cfg.get("handling_rating", 100.0) + hr_d))
             for idx_o in range(num_opt):
                 ep = opt_base + idx_o * 12
                 if ep + 12 <= len(data):
@@ -775,21 +880,21 @@ def tune_attributes(
             for off in (0x48, 0x4C):
                 set_f(bin_off + off, max(get_f(bin_off + off), 260.0) * scale)
             set_f(bin_off + 0x50, cfg["roll_center"])
-            set_f(bin_off + 0x68, cfg["aero"])
+            set_f(bin_off + 0x68, cfg["aero"] * gr_s)
             set_f(bin_off + 0x6C, 51.5)
-            set_f(bin_off + 0x70, cfg["drag"])
+            set_f(bin_off + 0x70, cfg["drag"] + dr_add)
 
         elif cname == "induction":
-            set_f(bin_off + 0x00, cfg["low_boost"])
+            set_f(bin_off + 0x00, cfg["low_boost"] * bs_s)
             set_f(bin_off + 0x0C, cfg["spool"])
-            set_f(bin_off + 0x14, cfg["psi"])
-            set_f(bin_off + 0x18, cfg["high_boost"])
+            set_f(bin_off + 0x14, cfg["psi"] * bs_s)
+            set_f(bin_off + 0x18, cfg["high_boost"] * bs_s)
 
         elif cname == "engine":
             # Compensate naturally-aspirated engines (no induction turbo) to match boosted twin-turbo HP exactly
-            na_comp = (1.0 + max(cfg["low_boost"], cfg["high_boost"])) if nid in na_engine_nodes else 1.0
+            na_comp = (1.0 + max(cfg["low_boost"], cfg["high_boost"]) * bs_s) if nid in na_engine_nodes else 1.0
             for i, tval in enumerate(torque_curve):
-                set_f(bin_off + 0x08 + i * 4, tval * na_comp)
+                set_f(bin_off + 0x08 + i * 4, tval * tq_s * na_comp)
             set_f(bin_off + 0x54, cfg["max_rpm"])
             set_f(bin_off + 0x58, cfg["red_line"])
 
@@ -808,10 +913,10 @@ def tune_attributes(
                 set_f(bin_off + 0x08 + idx_y * 4, yval)
             set_f(bin_off + 0x18, cfg["grip_scale"][0])
             set_f(bin_off + 0x1C, cfg["grip_scale"][1])
-            set_f(bin_off + 0x20, cfg["dynamic_grip"][0])
-            set_f(bin_off + 0x24, cfg["dynamic_grip"][1])
-            set_f(bin_off + 0x38, cfg["static_grip"][0])
-            set_f(bin_off + 0x3C, cfg["static_grip"][1])
+            set_f(bin_off + 0x20, cfg["dynamic_grip"][0] * gr_s)
+            set_f(bin_off + 0x24, cfg["dynamic_grip"][1] * gr_s)
+            set_f(bin_off + 0x38, cfg["static_grip"][0] * gr_s)
+            set_f(bin_off + 0x3C, cfg["static_grip"][1] * gr_s)
             set_f(bin_off + 0x40, max(get_f(bin_off + 0x40), 325.0))
             set_f(bin_off + 0x44, max(get_f(bin_off + 0x44), 355.0))
             set_f(bin_off + 0x48, cfg["steering"])
@@ -901,7 +1006,7 @@ def main() -> None:
 
     parser = argparse.ArgumentParser(description="GOATS Tuner — NFSMW 2005 Linux VLT Performance Dashboard")
     parser.add_argument("--game-dir", type=Path, default=Path.home() / "Games/NFS Most Wanted")
-    parser.add_argument("--preset", choices=["mild", "extreme", "godmode", "goats", "restore"], default="goats")
+    parser.add_argument("--preset", choices=["mild", "balanced", "tiered", "extreme", "godmode", "goats", "restore"], default="goats")
     parser.add_argument("--cars", default="all", help="Comma-separated VLT car IDs, or 'all' for all playable cars")
     parser.add_argument("--speed", type=float, help="Top Speed slider (1-12)")
     parser.add_argument("--accel", type=float, help="Acceleration slider (1-12)")
